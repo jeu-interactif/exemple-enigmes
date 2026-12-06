@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Le labyrinthe à bille — Exemples d'énigmes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="commun.css">
+</head>
+<body>
+<div class="wrap">
+<div class="top"><a href="index.html">← Les énigmes</a><span>6 / 14</span></div>
+<h1>Le labyrinthe à bille</h1>
+<div class="tags"><span class="tag">Seul ou à plusieurs</span><span class="tag">Même lieu ou à distance</span><span class="tag">Inclinaison</span></div>
+<p class="lead">La clé est au fond d'un petit labyrinthe en bois. Penche ton téléphone pour faire rouler la bille jusqu'à elle.</p>
+<div class="stage" style="max-width:420px;margin-inline:auto;padding:10px"><canvas id="cv" style="width:100%;touch-action:none"></canvas></div>
+<div class="row"><button class="btn full" id="go" type="button">Activer l'inclinaison</button></div>
+<div class="card" id="pad"><h3>Sans inclinaison</h3><p>Sur ordinateur : les flèches du clavier. Sur téléphone : ces boutons.</p>
+  <div style="display:grid;grid-template-columns:repeat(3,64px);gap:6px;justify-content:center;margin-top:10px">
+    <span></span><button class="btn ghost" data-d="0,-1" type="button" aria-label="Haut">▲</button><span></span>
+    <button class="btn ghost" data-d="-1,0" type="button" aria-label="Gauche">◀</button><span></span><button class="btn ghost" data-d="1,0" type="button" aria-label="Droite">▶</button>
+    <span></span><button class="btn ghost" data-d="0,1" type="button" aria-label="Bas">▼</button><span></span>
+  </div></div>
+<div id="ind" style="margin-top:12px"></div>
+</div>
+<script src="commun.js"></script>
+<script>
+{
+const MAP = ['###########', '#.....#...#', '#.###.#.#.#', '#.#...#.#.#', '#.#.###.#.#', '#...#...#.#', '###.#.###.#', '#...#.#...#', '#.###.#.###', '#.#...#...#', '#.#.#####.#', '#.#.....#.#', '#.#####.#.#', '#S......#K#', '###########'];
+const NX = MAP[0].length, NY = MAP.length, cv = $('#cv'), cx = cv.getContext('2d');
+const mur = (x, y) => x < 0 || y < 0 || x >= NX || y >= NY || MAP[y][x] === '#';
+let S, K; MAP.forEach((r, y) => [...r].forEach((c, x) => { if (c === 'S') S = [x + .5, y + .5]; if (c === 'K') K = [x, y]; }));
+let bx = S[0], by = S[1], vx = 0, vy = 0, ax = 0, ay = 0, pad = [0, 0], beta0 = null, tilt = null, fini = false, last = 0, C = 30;
+const R = .3;
+function taille() { const w = cv.clientWidth; C = w/NX; cv.width = Math.round(w*devicePixelRatio); cv.height = Math.round(C*NY*devicePixelRatio); cv.style.height = C*NY + 'px'; }
+taille(); new ResizeObserver(taille).observe(cv);
+function touche(x, y) { for (let j = Math.floor(y - R); j <= Math.floor(y + R); j++) for (let i = Math.floor(x - R); i <= Math.floor(x + R); i++) if (mur(i, j)) return true; return false; }
+function bouge(dt) {
+  const gx = tilt ? Math.max(-1, Math.min(1, tilt[0]/28)) : pad[0], gy = tilt ? Math.max(-1, Math.min(1, tilt[1]/28)) : pad[1];
+  vx = (vx + gx*16*dt)*.985; vy = (vy + gy*16*dt)*.985;
+  const vmax = 7; vx = Math.max(-vmax, Math.min(vmax, vx)); vy = Math.max(-vmax, Math.min(vmax, vy));
+  let nx = bx + vx*dt; if (touche(nx, by)) { nx = vx > 0 ? Math.floor(bx + R) + 1 - R - 1e-3 : Math.ceil(bx - R) - 1 + R + 1e-3; if (touche(nx, by)) nx = bx; vx *= -.3; } bx = nx;
+  let ny = by + vy*dt; if (touche(bx, ny)) { ny = vy > 0 ? Math.floor(by + R) + 1 - R - 1e-3 : Math.ceil(by - R) - 1 + R + 1e-3; if (touche(bx, ny)) ny = by; vy *= -.3; } by = ny;
+  if (!fini && Math.floor(bx) === K[0] && Math.floor(by) === K[1]) { fini = true; vib(60); setTimeout(() => gagne('La clé est à toi !', "Au fond du labyrinthe, la bille a fait tomber une petite clé en laiton."), 300); }
+}
+function dessin() {
+  const d = devicePixelRatio; cx.setTransform(d, 0, 0, d, 0, 0);
+  cx.fillStyle = '#b98b55'; cx.fillRect(0, 0, NX*C, NY*C);
+  for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) if (mur(x, y)) {
+    cx.fillStyle = '#5a3a1f'; cx.fillRect(x*C, y*C, C + .5, C + .5);
+    cx.fillStyle = 'rgba(255,220,170,.12)'; cx.fillRect(x*C, y*C, C + .5, 3);
+  }
+  const kx = (K[0] + .5)*C, ky = (K[1] + .5)*C;
+  cx.strokeStyle = '#e7c35a'; cx.lineWidth = C*.12; cx.lineCap = 'round';
+  cx.beginPath(); cx.arc(kx, ky - C*.18, C*.16, 0, Math.PI*2); cx.stroke();
+  cx.beginPath(); cx.moveTo(kx, ky - C*.02); cx.lineTo(kx, ky + C*.32); cx.moveTo(kx, ky + C*.2); cx.lineTo(kx + C*.12, ky + C*.2); cx.moveTo(kx, ky + C*.3); cx.lineTo(kx + C*.1, ky + C*.3); cx.stroke();
+  cx.fillStyle = 'rgba(0,0,0,.3)'; cx.beginPath(); cx.arc(bx*C + 3, by*C + 4, R*C, 0, Math.PI*2); cx.fill();
+  const g = cx.createRadialGradient(bx*C - R*C*.4, by*C - R*C*.4, 1, bx*C, by*C, R*C); g.addColorStop(0, '#ffffff'); g.addColorStop(.35, '#c9d1d6'); g.addColorStop(1, '#4b5358');
+  cx.fillStyle = g; cx.beginPath(); cx.arc(bx*C, by*C, R*C, 0, Math.PI*2); cx.fill();
+}
+function boucle(now) { const dt = Math.min(.033, (now - (last || now))/1000); last = now; if (!fini) bouge(dt); dessin(); requestAnimationFrame(boucle); }
+requestAnimationFrame(boucle);
+function onOri(e) {
+  if (e.beta == null || e.gamma == null) return;
+  if (beta0 === null) beta0 = e.beta;
+  tilt = [e.gamma, e.beta - beta0];
+}
+$('#go').onclick = async () => {
+  const ok = await autoriseMouvement(); if (!ok) { toast('Autorisation refusée : utilise les boutons'); return; }
+  beta0 = null; window.addEventListener('deviceorientation', onOri);
+  $('#go').textContent = 'Recalibrer (tiens le téléphone normalement)';
+  $('#go').onclick = () => { beta0 = null; };
+  setTimeout(() => { if (!tilt) toast("Pas de capteur d'inclinaison : utilise les boutons"); }, 2000);
+};
+document.querySelectorAll('[data-d]').forEach(b => {
+  const d = b.dataset.d.split(',').map(Number);
+  b.onpointerdown = e => { e.preventDefault(); pad = d; tilt = null; };
+  b.onpointerup = b.onpointerleave = b.onpointercancel = () => { pad = [0, 0]; };
+});
+const KEYS = {ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0]};
+addEventListener('keydown', e => { if (KEYS[e.key]) { e.preventDefault(); pad = KEYS[e.key]; tilt = null; } });
+addEventListener('keyup', e => { if (KEYS[e.key]) pad = [0, 0]; });
+indices($('#ind'), ["Penche doucement : la bille prend de la vitesse et rebondit sur les murs.", "Il faut monter presque tout en haut du labyrinthe avant de redescendre vers la clé, par la droite.", "Si la bille part toute seule, appuie sur « Recalibrer » en tenant le téléphone comme tu veux jouer."]);
+}
+</script>
+</body>
+</html>

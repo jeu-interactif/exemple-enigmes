@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Le traître — Exemples d'énigmes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="commun.css">
+</head>
+<body>
+<div class="wrap">
+<div class="top"><a href="index.html">← Les énigmes</a><span>14 / 14</span></div>
+<h1>Le traître</h1>
+<div class="tags"><span class="tag">2 ou 3 joueurs (mieux à 3)</span><span class="tag">Même lieu ou à distance</span><span class="tag">Bluff</span></div>
+<p class="lead">Chacun reçoit en secret un chiffre du code. Mais l'un de vous est un traître : son message lui demande d'annoncer un faux chiffre. Ouvrez le coffre… et démasquez-le.</p>
+<div id="salle"></div>
+<div id="jeu"></div>
+</div>
+<script src="commun.js"></script>
+<script src="lib/mqtt.min.js"></script>
+<script src="reseau.js"></script>
+<script>
+{
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; }; }
+const ORD = ['1er', '2e', '3e'];
+let fini = false, D = null, N = 3;
+const votes = {};
+function donnees(seed, n) {
+  const rnd = mulberry(seed), code = [0, 0, 0].map(() => rnd()*10|0), traitre = rnd()*n|0;
+  const faux = code.map(c => (c + 1 + (rnd()*8|0)) % 10);
+  return {code, traitre, faux};
+}
+Salle.init({
+  jeu: 'traitre', roles: ['J1', 'J2', 'J3'], unRoleParJoueur: true, min: 2, nomRole: r => 'Joueur ' + r.slice(1),
+  vueRole(r, el, api) {
+    N = api.nbJoueurs; D = D || donnees(api.seed, N);
+    const idx = +r.slice(1) - 1, positions = [0, 1, 2].filter(p => p % N === idx), estTraitre = idx === D.traitre;
+    const nom = x => { if (api.solo) return 'Joueur ' + x.slice(1); const id = Object.keys(api.roles).find(k => api.roles[k].includes(x)); return (id && api.noms[id]) || 'Joueur ' + x.slice(1); };
+    const secret = estTraitre
+      ? `<b>Tu es le traître !</b> ${positions.map(p => `Le vrai ${ORD[p]} chiffre est ${D.code[p]}, mais annonce <b>${D.faux[p]}</b>`).join('. ')}. Fais échouer l'ouverture du coffre sans te faire démasquer.`
+      : `<b>Tu es un allié.</b> ${positions.map(p => `Le ${ORD[p]} chiffre du code est <b>${D.code[p]}</b>`).join('. ')}. Attention : l'un de vous est un traître et donnera un faux chiffre.`;
+    const autres = ['J1', 'J2', 'J3'].slice(0, N).filter(x => x !== r);
+    el.innerHTML = `<div class="card"><h3>${esc(nom(r))} — ton message secret</h3><p>Ne montre pas ton écran aux autres.</p>
+        <div class="row"><button class="btn ghost full voir" type="button">Afficher / cacher mon message</button></div><p class="secret" hidden style="color:var(--ink);margin-top:12px"></p></div>
+      <div class="card"><h3>Le coffre</h3><p>Annoncez vos chiffres (à voix haute ou par message), puis tapez le code.</p></div><div class="lockbox"></div>
+      <div class="card"><h3>Qui est le traître ?</h3><p>Chacun vote une fois. Quand tout le monde a voté, le traître est révélé.</p>
+        <div class="row">${autres.map(x => `<button class="btn ghost" type="button" data-x="${x}">${esc(nom(x))}</button>`).join('')}</div><p class="note vstat"></p></div>`;
+    const s = el.querySelector('.secret'); s.innerHTML = secret;
+    el.querySelector('.voir').onclick = () => { s.hidden = !s.hidden; };
+    cadenas(el.querySelector('.lockbox'), 3, c => { if (c === D.code.join('')) return true; api.send('essai', {code: c, nom: nom(r)}); return false; }, () => api.send('ouvert', {nom: nom(r)}));
+    el.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { api.send('vote', {de: r, contre: b.dataset.x}); el.querySelectorAll('[data-x]').forEach(x => x.disabled = true); b.style.borderColor = 'var(--acc)'; });
+    el._nom = nom;
+  },
+  apres(api) {
+    const nom = $('#jeu .vue') && $('#jeu .vue')._nom ? $('#jeu .vue')._nom : (x => 'Joueur ' + x.slice(1));
+    api.on('essai', (d, id) => { if (api.solo || id !== api.moi.id) toast(`${d.nom} a essayé ${d.code}… raté`); });
+    api.on('ouvert', d => { toast(`${d.nom} a ouvert le coffre ! Votez maintenant pour démasquer le traître.`); document.querySelectorAll('.lockbox').forEach(l => l.innerHTML = '<p class="note" style="text-align:center">Coffre ouvert !</p>'); votes.ouvert = d.nom; });
+    api.on('vote', d => {
+      if (fini) return; votes[d.de] = d.contre;
+      const nb = Object.keys(votes).filter(k => k !== 'ouvert').length;
+      document.querySelectorAll('.vstat').forEach(p => p.textContent = `${nb} vote${nb > 1 ? 's' : ''} sur ${N}`);
+      if (nb < N) return;
+      fini = true;
+      const compte = {}; Object.keys(votes).filter(k => k !== 'ouvert').forEach(k => compte[votes[k]] = (compte[votes[k]] || 0) + 1);
+      const max = Math.max(...Object.values(compte)), accuses = Object.keys(compte).filter(k => compte[k] === max), vrai = 'J' + (D.traitre + 1);
+      const pris = accuses.length === 1 && accuses[0] === vrai;
+      gagne(pris ? 'Traître démasqué !' : 'Le traître vous a échappé…', `Le traître était ${nom(vrai)}. ${votes.ouvert ? 'Le coffre a été ouvert.' : "Le coffre, lui, est resté fermé."} Le vrai code était ${D.code.join(' ')}.`);
+    });
+  }
+});
+}
+</script>
+</body>
+</html>

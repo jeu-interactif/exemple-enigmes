@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Le code en morceaux — Exemples d'énigmes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="commun.css">
+</head>
+<body>
+<div class="wrap">
+<div class="top"><a href="index.html">← Les énigmes</a><span>10 / 14</span></div>
+<h1>Le code en morceaux</h1>
+<div class="tags"><span class="tag">2 ou 3 joueurs</span><span class="tag">Même lieu ou à distance</span><span class="tag">Son</span></div>
+<p class="lead">Chaque joueur reçoit son propre appel, avec un seul morceau du code. Personne ne peut ouvrir le coffre seul : il faut mettre vos morceaux en commun.</p>
+<div id="salle"></div>
+<div id="jeu"></div>
+</div>
+<script src="commun.js"></script>
+<script src="lib/mqtt.min.js"></script>
+<script src="reseau.js"></script>
+<script>
+{
+const ROLES = {
+  A: {nom: 'Le lion', src: 'media/morceau-a.mp3', txt: "C'est pour toi seul. Le chiffre du lion est le cinq."},
+  B: {nom: 'Le corbeau', src: 'media/morceau-b.mp3', txt: "Écoute bien. Le chiffre du corbeau est le deux."},
+  C: {nom: 'Le serpent', src: 'media/morceau-c.mp3', txt: "Retiens ceci. Le chiffre du serpent est le huit. Et l'ordre est le suivant : le serpent, puis le lion, puis le corbeau."}
+};
+let fini = false;
+Salle.init({
+  jeu: 'morceaux', roles: ['A', 'B', 'C'], min: 2, nomRole: r => ROLES[r].nom,
+  vueRole(r, el, api) {
+    el.innerHTML = `<div class="card"><h3>Ton rôle : ${ROLES[r].nom}</h3><p>Tu vas recevoir un appel que toi seul entendras. Ensuite, partagez ce que vous avez appris pour ouvrir le coffre.</p>
+      <div class="row"><button class="btn full" type="button">Recevoir mon appel</button></div></div>
+      <div class="card" hidden><h3>Ce que tu as entendu</h3><p></p></div><div class="lockbox"></div>`;
+    const [c1, c2] = el.querySelectorAll('.card'), b = c1.querySelector('button');
+    b.onclick = async () => {
+      b.disabled = true;
+      await appel({src: ROLES[r].src, sousTitres: [[0, 30, ROLES[r].txt]]});
+      c2.hidden = false; c2.querySelector('p').textContent = ROLES[r].txt;
+      b.textContent = 'Réécouter mon appel'; b.disabled = false; b.onclick = () => { new Audio(ROLES[r].src).play().catch(() => {}); };
+    };
+    const qui = () => api.solo ? ROLES[r].nom : (api.moi.nom || ROLES[r].nom);
+    cadenas(el.querySelector('.lockbox'), 3, c => { if (c === '852') return true; api.send('essai', {code: c, nom: qui()}); return false; }, () => api.send('gagne', {nom: qui()}));
+  },
+  apres(api) {
+    api.on('gagne', d => { if (fini) return; fini = true; gagne("Le coffre s'ouvre !", `${d.nom} a tapé le bon code : 8 5 2. Le serpent (8), puis le lion (5), puis le corbeau (2).`); });
+    api.on('essai', (d, id) => { if (api.solo || id !== api.moi.id) toast(`${d.nom} a essayé ${d.code}… raté`); });
+  }
+});
+}
+</script>
+</body>
+</html>

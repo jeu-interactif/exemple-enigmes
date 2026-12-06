@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Le détail dans la vidéo — Exemples d'énigmes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="commun.css">
+</head>
+<body>
+<div class="wrap">
+<div class="top"><a href="index.html">← Les énigmes</a><span>3 / 14</span></div>
+<h1>Le détail dans la vidéo</h1>
+<div class="tags"><span class="tag">Seul ou à plusieurs</span><span class="tag">Même lieu ou à distance</span><span class="tag">Vidéo</span></div>
+<p class="lead">Ton contact t'a envoyé une courte vidéo. Il dit que ce que tu cherches est juste derrière lui. Revois-la, fais pause, avance image par image : un détail n'est visible qu'un instant.</p>
+<div class="stage" style="max-width:420px;margin-inline:auto">
+  <canvas id="cv" width="720" height="960" style="aspect-ratio:3/4"></canvas>
+  <div id="vsub" style="position:absolute;left:8%;right:8%;bottom:12px;text-align:center;font-size:15px;background:rgba(0,0,0,.55);border-radius:10px;padding:6px 10px"></div>
+</div>
+<div style="max-width:420px;margin:10px auto 0">
+  <input type="range" id="pos" min="0" max="11.36" step="0.01" value="0" style="width:100%;accent-color:#7cc4b0;height:32px" aria-label="Position dans la vidéo">
+  <div class="row" style="margin-top:6px;align-items:center">
+    <button class="btn" id="pp" type="button" style="min-width:120px">▶ Lecture</button>
+    <button class="btn ghost" id="moins" type="button" aria-label="Reculer d'un dixième de seconde">−0,1 s</button>
+    <button class="btn ghost" id="plus" type="button" aria-label="Avancer d'un dixième de seconde">+0,1 s</button>
+    <span id="tps" class="note" style="margin:0">0,00 s</span>
+  </div>
+</div>
+<div class="card"><h3>Le code à trois chiffres</h3><p>Qu'as-tu vu derrière lui ?</p></div>
+<div id="lock"></div>
+<div id="ind" style="margin-top:12px"></div>
+</div>
+<script src="commun.js"></script>
+<script>
+{
+const DUR = 11.36, FLASH = 5.32, TL = [[0.9, 2.018, "Tu n'as pas beaucoup de temps."], [2.818, 4.971, "Ce que tu cherches est juste derrière moi."], [7.371, 9.165, "Regarde bien… Regarde vraiment."]];
+const ENV = '00000000000000000000000277887107963451126100165420000000000000000000000338369534545659883134320478556764279499766884575995200000000000000000000000000000000000000000000000000000000000002644884499984537435974553688442322357545532100000000000000000000000000000000000000000000000000000000';
+const W = 360, H = 480, cv = $('#cv'), cx = cv.getContext('2d');
+const voix = new Audio('media/video.mp3'); voix.preload = 'auto';
+let t = 0, joue = false, sonOK = true, t0 = 0, mouth = 0, emph = 0, last = 0;
+const look = [0, 0];
+/* décor flou, rendu une fois en petit puis agrandi */
+const bg = document.createElement('canvas'); bg.width = 72; bg.height = 96;
+{ const g = bg.getContext('2d'); g.scale(72/W, 96/H);
+  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#221c17'); gr.addColorStop(1, '#0c0a08'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(120,150,170,.26)'; g.fillRect(250, 30, 92, 120); g.fillStyle = 'rgba(10,9,8,.85)'; g.fillRect(294, 30, 5, 120); g.fillRect(250, 88, 92, 5);
+  let s = 7; const r = () => (s = s*16807 % 2147483647)/2147483647, cols = ['#4a3426', '#2f3a33', '#55402c', '#2b2e36', '#5b4630', '#3a2a24'];
+  for (let y = 250; y < 470; y += 70) { g.fillStyle = '#17120e'; g.fillRect(250, y + 60, 110, 6); for (let x = 254; x < W; ) { const w = 6 + r()*8, h = 36 + r()*16; g.fillStyle = cols[r()*cols.length|0]; g.fillRect(x, y + 60 - h, w, h); x += w + 1; } } }
+const gauss = (x, c, w) => Math.exp(-(((x - c)/w)**2));
+const flashAt = x => Math.max(gauss(x, FLASH + .06, .05), .8*gauss(x, FLASH + .32, .06));
+function ell(x, y, rx, ry, c) { cx.beginPath(); cx.ellipse(x, y, rx, ry, 0, 0, Math.PI*2); cx.fillStyle = c; cx.fill(); }
+function glowAt(x, y, r, c) { const g = cx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, c); g.addColorStop(1, 'rgba(0,0,0,0)'); cx.fillStyle = g; cx.fillRect(x - r, y - r, 2*r, 2*r); }
+function hoodOuter() { cx.moveTo(-.8, .8); cx.bezierCurveTo(-.88, .05, -.7, -.9, -.05, -1.03); cx.quadraticCurveTo(.03, -1.1, .09, -1.02); cx.bezierCurveTo(.72, -.92, .88, .05, .8, .8); cx.bezierCurveTo(.5, .98, -.5, .98, -.8, .8); cx.closePath(); }
+function opening() { cx.moveTo(-.48, .82); cx.bezierCurveTo(-.52, .1, -.44, -.42, 0, -.43); cx.bezierCurveTo(.44, -.42, .52, .1, .48, .82); cx.closePath(); }
+function facePath() { cx.moveTo(0, -.56); cx.bezierCurveTo(.3, -.56, .42, -.3, .41, -.02); cx.bezierCurveTo(.4, .26, .25, .5, 0, .57); cx.bezierCurveTo(-.25, .5, -.4, .26, -.41, -.02); cx.bezierCurveTo(-.42, -.3, -.3, -.56, 0, -.56); cx.closePath(); }
+function eyes(blink) {
+  const open = Math.max(.04, 1 - blink);
+  for (const s of [-1, 1]) {
+    const ex = s*.155, ey = -.055;
+    cx.save(); cx.beginPath(); cx.moveTo(ex - .072, ey); cx.quadraticCurveTo(ex, ey - .052*open, ex + .072, ey); cx.quadraticCurveTo(ex, ey + .04*open, ex - .072, ey); cx.closePath();
+    cx.fillStyle = s < 0 ? '#cfc1b2' : '#9d8f81'; cx.fill(); cx.clip();
+    const ix = ex + look[0]*.02, iy = ey + look[1]*.01, ig = cx.createRadialGradient(ix, iy, 0, ix, iy, .031);
+    ig.addColorStop(0, '#7a5530'); ig.addColorStop(.7, '#3b2614'); ig.addColorStop(1, '#1a0f07');
+    cx.beginPath(); cx.arc(ix, iy, .031, 0, Math.PI*2); cx.fillStyle = ig; cx.fill();
+    cx.beginPath(); cx.arc(ix, iy, .013, 0, Math.PI*2); cx.fillStyle = '#070403'; cx.fill();
+    cx.beginPath(); cx.arc(ix - .01, iy - .01, .0065, 0, Math.PI*2); cx.fillStyle = 'rgba(255,240,220,.85)'; cx.fill();
+    cx.restore();
+    cx.lineWidth = .012; cx.strokeStyle = '#26130c'; cx.beginPath(); cx.moveTo(ex - .072, ey); cx.quadraticCurveTo(ex, ey - .052*open, ex + .072, ey); cx.stroke();
+  }
+}
+function bouche() {
+  const m = mouth, y = .31, w = .15 - .025*m, h = .01 + .08*m;
+  if (m > .06) {
+    cx.beginPath(); cx.moveTo(-w/2, y); cx.quadraticCurveTo(0, y - h*.7, w/2, y); cx.quadraticCurveTo(0, y + h*1.3, -w/2, y); cx.closePath(); cx.fillStyle = '#240b08'; cx.fill();
+    if (m > .35) { cx.save(); cx.clip(); cx.fillStyle = 'rgba(214,200,184,.85)'; cx.fillRect(-w/2, y - h*.7, w, h*.42); cx.restore(); }
+    cx.lineWidth = .016; cx.strokeStyle = '#7d4334'; cx.beginPath(); cx.moveTo(-w/2, y); cx.quadraticCurveTo(0, y - h*.7 - .012, w/2, y); cx.stroke();
+    cx.lineWidth = .022; cx.strokeStyle = '#8e4f3f'; cx.beginPath(); cx.moveTo(-w/2, y); cx.quadraticCurveTo(0, y + h*1.3 + .016, w/2, y); cx.stroke();
+  } else {
+    cx.lineWidth = .014; cx.strokeStyle = '#5e2c22'; cx.beginPath(); cx.moveTo(-.075, y); cx.quadraticCurveTo(0, y + .012, .075, y); cx.stroke();
+  }
+}
+function tete(L, blink) {
+  const hg = cx.createRadialGradient(-.35, -.3, .05, -.35, -.3, 1.25); hg.addColorStop(0, '#4d3f34'); hg.addColorStop(.45, '#251f1a'); hg.addColorStop(1, '#0a0908');
+  cx.beginPath(); hoodOuter(); cx.fillStyle = hg; cx.fill();
+  cx.beginPath(); opening(); cx.fillStyle = '#080605'; cx.fill();
+  cx.fillStyle = '#3a2219'; cx.fillRect(-.16, .38, .32, .62);
+  cx.save(); cx.beginPath(); facePath(); cx.clip();
+  const fg = cx.createRadialGradient(-.2, -.1, .02, -.2, -.1, .66); fg.addColorStop(0, '#d6a07c'); fg.addColorStop(.42, '#ad6f52'); fg.addColorStop(.78, '#5f3727'); fg.addColorStop(1, '#24140d');
+  cx.fillStyle = fg; cx.fillRect(-.6, -.7, 1.2, 1.4);
+  cx.save(); cx.translate(.28, .1); cx.scale(1, 1.7); glowAt(0, 0, .17, 'rgba(25,12,8,.45)'); cx.restore();
+  glowAt(-.22, .07, .11, 'rgba(255,196,160,.16)');
+  for (const s of [-1, 1]) glowAt(s*.155, -.055, .12, s > 0 ? 'rgba(30,14,9,.55)' : 'rgba(60,28,16,.35)');
+  eyes(blink);
+  cx.lineCap = 'round'; cx.lineWidth = .026; cx.strokeStyle = '#2a170f';
+  const bu = emph*.018;
+  for (const s of [-1, 1]) { cx.beginPath(); cx.moveTo(s*.075, -.155 - bu); cx.quadraticCurveTo(s*.16, -.2 - bu, s*.25, -.16 - bu*.5); cx.stroke(); }
+  cx.lineWidth = .016; cx.strokeStyle = 'rgba(45,22,14,.28)'; cx.beginPath(); cx.moveTo(.035, 0); cx.quadraticCurveTo(.06, .08, .066, .15); cx.stroke();
+  glowAt(-.01, .13, .045, 'rgba(255,215,180,.2)');
+  for (const s of [-1, 1]) ell(s*.034, .178, .014, .008, 'rgba(35,15,9,.75)');
+  bouche();
+  const sh = cx.createLinearGradient(0, -.45, 0, -.13); sh.addColorStop(0, 'rgba(0,0,0,.85)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); cx.fillStyle = sh; cx.fillRect(-.6, -.7, 1.2, .6);
+  cx.restore();
+  cx.beginPath(); hoodOuter(); opening(); cx.fillStyle = hg; cx.fill('evenodd');
+  cx.beginPath(); hoodOuter(); cx.fillStyle = `rgba(0,0,0,${((1 - L)*.75).toFixed(3)})`; cx.fill();
+}
+function corps(hx, hy, u, t, L) {
+  const b = Math.sin(t*1.6)*u*.008, X = v => hx + v*u, Y = v => hy + v*u + b;
+  cx.beginPath(); cx.moveTo(X(-1.45), H + 5); cx.bezierCurveTo(X(-1.4), Y(1.05), X(-1), Y(.78), X(-.6), Y(.74));
+  cx.quadraticCurveTo(X(-.32), Y(.7), X(-.18), Y(.66)); cx.lineTo(X(0), Y(.98)); cx.lineTo(X(.18), Y(.66));
+  cx.quadraticCurveTo(X(.32), Y(.7), X(.6), Y(.74)); cx.bezierCurveTo(X(1), Y(.78), X(1.4), Y(1.05), X(1.45), H + 5); cx.closePath();
+  const g = cx.createLinearGradient(X(-1.3), 0, X(1.3), 0); g.addColorStop(0, '#3e3129'); g.addColorStop(.45, '#201a16'); g.addColorStop(1, '#0b0a09');
+  cx.fillStyle = g; cx.fill();
+}
+function papier(F) {
+  cx.save(); cx.translate(58, 66); cx.rotate(-.09);
+  const b = .07 + .93*F;
+  cx.fillStyle = `rgb(${216*b|0},${205*b|0},${181*b|0})`; cx.fillRect(-42, -40, 84, 82);
+  cx.fillStyle = `rgba(150,20,20,${.3 + .7*F})`; cx.beginPath(); cx.arc(0, -32, 4, 0, Math.PI*2); cx.fill();
+  cx.fillStyle = `rgba(30,22,16,${F.toFixed(3)})`; cx.font = '700 34px "Cormorant Garamond", Georgia, serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  cx.fillText('4 1 8', 0, 6); cx.restore();
+}
+function rendu(t, lisse) {
+  const L = .88 + .07*Math.sin(t*7.1)*Math.sin(t*2.3) + .05*Math.sin(t*13.7), F = flashAt(t);
+  const e = (ENV.charCodeAt(Math.floor(t*25)) - 48)/9 || 0;
+  mouth = lisse ? mouth + (e - mouth)*.5 : e;
+  emph = Math.max(0, ...TL.map(l => t > l[0] ? Math.exp(-(t - l[0])*1.2) : 0));
+  const blink = [1.7, 4.3, 6.9, 9.6].reduce((a, b0) => Math.max(a, t > b0 && t < b0 + .16 ? Math.sin((t - b0)/.16*Math.PI) : 0), 0);
+  look[0] = t > 3.9 && t < 4.9 ? -.9 : .3*Math.sin(t*.8); look[1] = .2*Math.sin(t*.5);
+  cx.setTransform(2, 0, 0, 2, 0, 0);
+  cx.drawImage(bg, 0, 0, W, H);
+  const lg = cx.createRadialGradient(W*.06, H*.7, 0, W*.06, H*.7, H*.8); lg.addColorStop(0, `rgba(255,168,90,${(.4*L).toFixed(3)})`); lg.addColorStop(.35, `rgba(190,100,45,${(.13*L).toFixed(3)})`); lg.addColorStop(1, 'rgba(0,0,0,0)');
+  cx.fillStyle = lg; cx.fillRect(0, 0, W, H);
+  const u = W*.36, hx = W*.56 + Math.sin(t*.6)*u*.02, hy = H*.5;
+  cx.save(); cx.translate(hx, hy + Math.sin(t*1.1)*u*.01); cx.rotate(Math.sin(t*.45)*.03); cx.scale(u, u); tete(L, blink); cx.restore();
+  corps(W*.56, hy, u, t, L);
+  if (F > .01) { cx.globalCompositeOperation = 'screen'; cx.fillStyle = `rgba(190,205,255,${(.75*F).toFixed(3)})`; cx.fillRect(0, 0, W, H); cx.globalCompositeOperation = 'source-over'; }
+  papier(F);
+  const v = cx.createRadialGradient(W/2, H*.45, W*.3, W/2, H*.45, H*.75); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.7)'); cx.fillStyle = v; cx.fillRect(0, 0, W, H);
+  cx.fillStyle = 'rgba(255,255,255,.035)'; for (let i = 0; i < 260; i++) cx.fillRect(Math.random()*W, Math.random()*H, 1, 1);
+  const l = TL.find(x => t >= x[0] - .05 && t <= x[1] + .3); $('#vsub').textContent = l ? l[2] : ''; $('#vsub').style.opacity = l ? 1 : 0;
+  $('#pos').value = t.toFixed(2); $('#tps').textContent = t.toFixed(2).replace('.', ',') + ' s';
+}
+function pause() { joue = false; try { voix.pause(); } catch (e) {} $('#pp').textContent = '▶ Lecture'; }
+function lecture() {
+  if (t >= DUR - .05) t = 0;
+  joue = true; $('#pp').textContent = '❚❚ Pause'; t0 = performance.now()/1000 - t; sonOK = true;
+  try { voix.currentTime = t; const p = voix.play(); if (p && p.catch) p.catch(() => { sonOK = false; t0 = performance.now()/1000 - t; }); } catch (e) { sonOK = false; }
+}
+$('#pp').onclick = () => joue ? pause() : lecture();
+$('#pos').oninput = () => { pause(); t = +$('#pos').value; rendu(t, false); };
+$('#moins').onclick = () => { pause(); t = Math.max(0, t - .1); rendu(t, false); };
+$('#plus').onclick = () => { pause(); t = Math.min(DUR, t + .1); rendu(t, false); };
+function boucle(now) {
+  if (joue) {
+    t = sonOK && !voix.paused ? voix.currentTime : performance.now()/1000 - t0;
+    if (t >= DUR) { t = DUR; pause(); }
+    rendu(t, true);
+  }
+  requestAnimationFrame(boucle);
+}
+(document.fonts && document.fonts.load ? document.fonts.load('700 34px "Cormorant Garamond"').catch(() => {}) : Promise.resolve()).then(() => rendu(0, false));
+requestAnimationFrame(boucle);
+cadenas($('#lock'), 3, '418', () => { pause(); gagne('Bien vu !', "Pendant l'éclair, on voyait un papier punaisé au mur derrière lui : 4 1 8."); });
+indices($('#ind'), ["Il dit que ce que tu cherches est juste derrière lui.", "Quelque chose se passe pendant le silence, au milieu de la vidéo.", "Mets pause pendant l'éclair et regarde le mur, en haut à gauche. Avance de 0,1 s en 0,1 s autour de 5,3 s."]);
+}
+</script>
+</body>
+</html>

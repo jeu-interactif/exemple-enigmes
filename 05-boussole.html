@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>La boussole — Exemples d'énigmes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="commun.css">
+</head>
+<body>
+<div class="wrap">
+<div class="top"><a href="index.html">← Les énigmes</a><span>5 / 14</span></div>
+<h1>La boussole</h1>
+<div class="tags"><span class="tag">Seul ou à plusieurs</span><span class="tag">Même lieu ou à distance</span><span class="tag">Boussole</span></div>
+<p class="lead">Le message dit : « Tourne-toi vers là où le soleil se couche, et le chemin s'éclairera. » Tiens ton téléphone à plat, écran vers le ciel, et tourne-toi doucement.</p>
+<div class="stage" style="max-width:360px;margin-inline:auto;padding:18px">
+  <svg id="rose" viewBox="-110 -110 220 220" role="img" aria-label="Boussole">
+    <defs><radialGradient id="lum"><stop offset="0" stop-color="#f2b766" stop-opacity=".9"/><stop offset="1" stop-color="#f2b766" stop-opacity="0"/></radialGradient></defs>
+    <circle r="104" fill="url(#lum)" id="halo" opacity="0"/>
+    <g id="disque">
+      <circle r="92" fill="#12201d" stroke="#7cc4b0" stroke-width="2"/>
+      <g id="graduations"></g>
+      <text y="-66" text-anchor="middle" font-size="22" font-weight="700" fill="#e5483d" font-family="Inter,sans-serif">N</text>
+      <text x="68" y="8" text-anchor="middle" font-size="20" font-weight="600" fill="#ece4d6" font-family="Inter,sans-serif">E</text>
+      <text y="80" text-anchor="middle" font-size="20" font-weight="600" fill="#ece4d6" font-family="Inter,sans-serif">S</text>
+      <text x="-68" y="8" text-anchor="middle" font-size="20" font-weight="600" fill="#ece4d6" font-family="Inter,sans-serif">O</text>
+    </g>
+    <path d="M0-100 9-78H-9z" fill="#ece4d6"/>
+  </svg>
+  <p class="big" id="cap" style="font-size:40px;margin:10px 0 0">—</p>
+  <p class="note" id="etat" style="text-align:center;margin-top:4px">La flèche du haut indique la direction où pointe ton téléphone.</p>
+</div>
+<div class="row"><button class="btn full" id="go" type="button">Activer la boussole</button></div>
+<div id="simu" class="card" hidden><h3>Pas de boussole détectée</h3><p>Sur ordinateur, ou si le téléphone ne donne pas sa direction, simule-la avec ce curseur.</p>
+  <input type="range" id="sim" min="0" max="359" value="20" style="width:100%;accent-color:#7cc4b0;height:32px;margin-top:10px" aria-label="Direction simulée"></div>
+<div id="ind" style="margin-top:12px"></div>
+</div>
+<script src="commun.js"></script>
+<script>
+{
+const g = $('#graduations');
+for (let a = 0; a < 360; a += 15) { const r1 = a % 90 ? 84 : 78, s = Math.sin(a*Math.PI/180), c = -Math.cos(a*Math.PI/180); g.insertAdjacentHTML('beforeend', `<line x1="${s*r1}" y1="${c*r1}" x2="${s*91}" y2="${c*91}" stroke="#a9b3ad" stroke-width="${a % 90 ? 1 : 2}"/>`); }
+let cap = null, tenu = 0, last = 0, fini = false;
+const nomCap = h => ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'][Math.round(h/45) % 8];
+function onOri(e) {
+  let h = null;
+  if (typeof e.webkitCompassHeading === 'number') h = e.webkitCompassHeading;
+  else if (e.absolute && e.alpha != null) h = 360 - e.alpha + (screen.orientation ? screen.orientation.angle : 0);
+  if (h != null) cap = ((h % 360) + 360) % 360;
+}
+$('#go').onclick = async () => {
+  const ok = await autoriseMouvement();
+  if (!ok) toast('Autorisation refusée : la simulation reste possible');
+  window.addEventListener('deviceorientationabsolute', onOri); window.addEventListener('deviceorientation', onOri);
+  $('#go').hidden = true;
+  setTimeout(() => { if (cap === null) { $('#simu').hidden = false; cap = +$('#sim').value; } }, 2500);
+};
+$('#sim').oninput = () => { cap = +$('#sim').value; };
+function boucle(now) {
+  const dt = Math.min(.1, (now - (last || now))/1000); last = now;
+  if (cap !== null && !fini) {
+    $('#disque').setAttribute('transform', `rotate(${-cap})`);
+    $('#cap').textContent = Math.round(cap) + '°';
+    const ecart = Math.abs(((cap - 270 + 540) % 360) - 180);
+    if (ecart < 20) tenu += dt; else tenu = Math.max(0, tenu - dt*2);
+    $('#halo').setAttribute('opacity', Math.max(0, 1 - ecart/90).toFixed(2));
+    $('#etat').textContent = ecart < 20 ? 'Ne bouge plus…' : `Tu regardes vers le ${nomCap(cap)}.`;
+    if (tenu > 2) { fini = true; gagne('Le chemin s\'éclaire', "Face à l'ouest, là où le soleil se couche, un message apparaît : « Derrière le tableau du couloir ouest. »"); }
+  }
+  requestAnimationFrame(boucle);
+}
+requestAnimationFrame(boucle);
+indices($('#ind'), ["Le soleil se lève à l'est… et il se couche de l'autre côté.", "Tourne-toi vers l'ouest et reste immobile deux secondes.", "Si la direction est fausse, éloigne-toi des objets métalliques et fais un 8 dans l'air avec le téléphone pour recalibrer la boussole."]);
+}
+</script>
+</body>
+</html>

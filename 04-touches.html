@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Les touches du téléphone — Exemples d'énigmes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="commun.css">
+</head>
+<body>
+<div class="wrap">
+<div class="top"><a href="index.html">← Les énigmes</a><span>4 / 14</span></div>
+<h1>Les touches du téléphone</h1>
+<div class="tags"><span class="tag">Seul ou à plusieurs</span><span class="tag">Même lieu ou à distance</span><span class="tag">Son</span></div>
+<p class="lead">Tu as intercepté un appel : on entend quelqu'un composer le code de la porte. Chaque touche d'un téléphone fait un son différent. À toi de retrouver les quatre chiffres à l'oreille.</p>
+<div class="card"><h3>Appel intercepté</h3><p>Écoute l'enregistrement, puis tape sur le clavier pour comparer les sons.</p>
+  <div class="row"><button class="btn" id="ecoute" type="button">▶ Écouter l'enregistrement</button></div></div>
+<div id="lock"></div>
+<div id="ind" style="margin-top:12px"></div>
+</div>
+<script src="commun.js"></script>
+<script>
+{
+const ROWS = {1: 697, 2: 697, 3: 697, 4: 770, 5: 770, 6: 770, 7: 852, 8: 852, 9: 852, 0: 941};
+const COLS = {1: 1209, 2: 1336, 3: 1477, 4: 1209, 5: 1336, 6: 1477, 7: 1209, 8: 1336, 9: 1477, 0: 1336};
+const CODE = '3916', T = [1.7, 2.25, 2.95, 3.4];
+const touche = {};
+for (const k of '0123456789') touche[k] = wavURL(synthese(.25, [[0, [ROWS[k], COLS[k]], .18, .55, 0]]));
+const sequence = wavURL(synthese(7.2, [[0, [440], .9, .3, 0], ...CODE.split('').map((k, i) => [T[i], [ROWS[k], COLS[k]], .17, .55, 0]), [4.6, [440], 1.5, .3, 0]]));
+let lecteur = null;
+$('#ecoute').onclick = () => {
+  if (lecteur && !lecteur.paused) { lecteur.pause(); $('#ecoute').textContent = "▶ Écouter l'enregistrement"; return; }
+  lecteur = new Audio(sequence); lecteur.play().catch(() => toast('Son bloqué : ouvre la page dans Chrome ou Safari'));
+  $('#ecoute').textContent = '■ Arrêter'; lecteur.onended = () => { $('#ecoute').textContent = "▶ Écouter l'enregistrement"; };
+};
+cadenas($('#lock'), 4, CODE, () => gagne('La porte est ouverte !', "Il avait composé 3 9 1 6. Chaque touche mélange deux notes : une pour la ligne du clavier, une pour la colonne."),
+  k => { try { new Audio(touche[k]).play().catch(() => {}); } catch (e) {} });
+indices($('#ind'), ["Chaque touche d'un téléphone fait une note différente, toujours la même.", "Tape un chiffre et compare avec l'enregistrement : les touches d'une même ligne se ressemblent.", "Il compose quatre chiffres. Le premier est 3."]);
+}
+</script>
+</body>
+</html>

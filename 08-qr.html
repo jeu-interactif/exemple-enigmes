@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Le QR code caché — Exemples d'énigmes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="commun.css">
+</head>
+<body>
+<div class="wrap">
+<div class="top"><a href="index.html">← Les énigmes</a><span>8 / 14</span></div>
+<h1>Le QR code caché</h1>
+<div class="tags"><span class="tag">Seul ou à plusieurs</span><span class="tag">Même lieu</span><span class="tag">Caméra</span></div>
+<p class="lead">Quelqu'un a caché un QR code dans la pièce, sous une table ou derrière un cadre. Trouve-le et scanne-le avec le jeu pour débloquer la suite.</p>
+<div class="onglets" style="margin-top:4px"><button type="button" class="on" data-p="1">1. Le cacher</button><button type="button" data-p="2">2. Le trouver</button></div>
+<div id="p1">
+  <div class="card"><h3>Pour la personne qui prépare le jeu</h3><p>Imprime ce QR code, ou affiche-le sur un autre écran (ordinateur, tablette), puis cache-le dans la pièce.</p>
+    <img src="media/qr-enigme.png" alt="QR code à cacher" style="display:block;width:min(260px,80%);margin:14px auto 6px;border-radius:12px;background:#fff">
+    <div class="row" style="justify-content:center"><a class="btn ghost" href="media/qr-enigme.png" target="_blank" rel="noopener">Ouvrir l'image seule (pour l'imprimer)</a></div></div>
+</div>
+<div id="p2" hidden>
+  <div class="stage" style="max-width:420px;margin-inline:auto;aspect-ratio:3/4">
+    <video id="vid" playsinline muted style="width:100%;height:100%;object-fit:cover;display:block"></video>
+    <div style="position:absolute;inset:18%;border:3px solid rgba(124,196,176,.9);border-radius:18px;pointer-events:none"></div>
+  </div>
+  <div class="row"><button class="btn full" id="cam" type="button">Ouvrir la caméra</button></div>
+  <p class="note" id="etat">Vise le QR code caché. Le navigateur te demandera d'autoriser la caméra.</p>
+</div>
+<div id="ind" style="margin-top:12px"></div>
+</div>
+<script src="commun.js"></script>
+<script src="lib/jsQR.js"></script>
+<script>
+{
+const BON = 'ENIGME-CLE-07';
+let flux = null, det = null, fini = false, dernier = '';
+const tmp = document.createElement('canvas'), tc = tmp.getContext('2d', {willReadFrequently: true});
+document.querySelectorAll('.onglets button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.onglets button').forEach(x => x.classList.toggle('on', x === b));
+  $('#p1').hidden = b.dataset.p !== '1'; $('#p2').hidden = b.dataset.p !== '2';
+  if (b.dataset.p === '1') arret();
+});
+function arret() { if (flux) { flux.getTracks().forEach(t => t.stop()); flux = null; $('#cam').hidden = false; } }
+async function lire() {
+  const v = $('#vid');
+  if (!flux || fini) return;
+  if (v.readyState >= 2) {
+    let txt = null;
+    try {
+      if (det) { const r = await det.detect(v); if (r.length) txt = r[0].rawValue; }
+      else if (typeof jsQR === 'function') {
+        const w = 480, h = Math.round(480*v.videoHeight/v.videoWidth) || 640; tmp.width = w; tmp.height = h; tc.drawImage(v, 0, 0, w, h);
+        const r = jsQR(tc.getImageData(0, 0, w, h).data, w, h, {inversionAttempts: 'dontInvert'}); if (r) txt = r.data;
+      }
+    } catch (e) {}
+    if (txt) {
+      if (txt === BON) { fini = true; arret(); gagne('QR code trouvé !', "Le code caché débloque l'appel suivant : « Rendez-vous au grenier, près de la boîte à musique. »"); return; }
+      if (txt !== dernier) { dernier = txt; toast("Ce QR code n'appartient pas au jeu"); }
+    }
+  }
+  setTimeout(lire, 180);
+}
+$('#cam').onclick = async () => {
+  try {
+    flux = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}, audio: false});
+    const v = $('#vid'); v.srcObject = flux; await v.play();
+    if ('BarcodeDetector' in window) { try { det = new BarcodeDetector({formats: ['qr_code']}); } catch (e) { det = null; } }
+    $('#cam').hidden = true; $('#etat').textContent = 'Recherche du QR code…'; lire();
+  } catch (e) { toast('Caméra indisponible ou refusée'); $('#etat').textContent = "Impossible d'ouvrir la caméra. Vérifie l'autorisation dans les réglages du navigateur."; }
+};
+addEventListener('pagehide', arret);
+indices($('#ind'), ["Pour tester seul : affiche le QR code sur ton ordinateur et scanne-le avec ton téléphone.", "Regarde sous les meubles et derrière les cadres.", "Tiens le téléphone à 20 ou 30 cm du QR code, bien éclairé."]);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Souffler la bougie — Exemples d'énigmes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="commun.css">
+</head>
+<body>
+<div class="wrap">
+<div class="top"><a href="index.html">← Les énigmes</a><span>7 / 14</span></div>
+<h1>Souffler la bougie</h1>
+<div class="tags"><span class="tag">Seul ou à plusieurs</span><span class="tag">Même lieu ou à distance</span><span class="tag">Micro</span></div>
+<p class="lead">La lueur de cette bougie cache un message écrit à l'encre phosphorescente sur le mur. Pour le lire, il faut faire le noir : souffle sur le micro de ton téléphone.</p>
+<div class="stage" style="max-width:420px;margin-inline:auto"><canvas id="cv" width="720" height="960" style="aspect-ratio:3/4"></canvas></div>
+<div class="row"><button class="btn full" id="go" type="button">Activer le micro</button></div>
+<div class="row"><button class="btn ghost full" id="maintien" type="button" style="touch-action:none;user-select:none">Pas de micro ? Maintiens ce bouton pour souffler</button></div>
+<p class="note" id="etat">Le navigateur te demandera l'autorisation d'utiliser le micro. Rien n'est enregistré : la page mesure seulement le volume.</p>
+<div id="ind" style="margin-top:12px"></div>
+</div>
+<script src="commun.js"></script>
+<script>
+{
+const W = 360, H = 480, cv = $('#cv'), cx = cv.getContext('2d');
+let niveau = 0, souffle = 0, eteinte = false, revele = 0, maintenu = false, last = 0, base = null, an = null, data = null, fumee = [];
+const MSG = 'Le miroir du salon';
+function dessin(t, dt) {
+  cx.setTransform(2, 0, 0, 2, 0, 0);
+  const vie = eteinte ? 0 : Math.max(0, 1 - souffle/.9);
+  cx.fillStyle = '#07090a'; cx.fillRect(0, 0, W, H);
+  const fx = W/2 + (eteinte ? 0 : Math.sin(t*9)*2 + niveau*18), fy = 300;
+  if (vie > 0) {
+    const r = 260*(.75 + .25*vie) + Math.sin(t*13)*6;
+    const g = cx.createRadialGradient(fx, fy, 0, fx, fy, r); g.addColorStop(0, `rgba(255,190,110,${.55*vie})`); g.addColorStop(.4, `rgba(200,120,60,${.22*vie})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+    cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+  }
+  cx.save(); cx.font = '700 38px "Cormorant Garamond", Georgia, serif'; cx.textAlign = 'center';
+  cx.shadowColor = 'rgba(140,255,190,.9)'; cx.shadowBlur = 16*revele; cx.fillStyle = `rgba(160,255,200,${(.9*revele).toFixed(3)})`;
+  cx.fillText('Le miroir', W/2, 120); cx.fillText('du salon', W/2, 165); cx.restore();
+  cx.fillStyle = '#e8dcc6'; cx.fillRect(W/2 - 22, 322, 44, 120);
+  const wg = cx.createLinearGradient(W/2 - 22, 0, W/2 + 22, 0); wg.addColorStop(0, 'rgba(255,230,190,.35)'); wg.addColorStop(1, 'rgba(0,0,0,.35)'); cx.fillStyle = wg; cx.fillRect(W/2 - 22, 322, 44, 120);
+  cx.fillStyle = '#2a2420'; cx.fillRect(W/2 - 60, 440, 120, 14);
+  cx.strokeStyle = '#1a1512'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(W/2, 322); cx.lineTo(W/2 + (fx - W/2)*.3, 308); cx.stroke();
+  if (vie > 0) {
+    const h = 46*(.6 + .4*vie)*(1 + Math.sin(t*17)*.06), wdt = 12*(.7 + .3*vie), lean = (fx - W/2);
+    cx.save(); cx.translate(W/2, 312);
+    const fg = cx.createRadialGradient(lean*.3, -h*.35, 1, lean*.3, -h*.35, h*.7); fg.addColorStop(0, '#fffbe8'); fg.addColorStop(.35, '#ffd27a'); fg.addColorStop(.8, 'rgba(255,120,40,.7)'); fg.addColorStop(1, 'rgba(255,90,20,0)');
+    cx.fillStyle = fg; cx.beginPath(); cx.moveTo(-wdt, 0); cx.bezierCurveTo(-wdt, -h*.5, lean*.6 - 2, -h*.8, lean, -h); cx.bezierCurveTo(lean*.6 + 2, -h*.8, wdt, -h*.5, wdt, 0); cx.quadraticCurveTo(0, wdt*.8, -wdt, 0); cx.fill();
+    cx.restore();
+  }
+  for (const p of fumee) { p.y -= 30*dt; p.x += Math.sin(t*2 + p.s)*12*dt; p.a -= .18*dt; p.r += 8*dt; if (p.a > 0) { cx.fillStyle = `rgba(180,180,180,${p.a.toFixed(3)})`; cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, Math.PI*2); cx.fill(); } }
+  fumee = fumee.filter(p => p.a > 0);
+}
+function eteindre() {
+  if (eteinte) return; eteinte = true; vib(80);
+  for (let i = 0; i < 14; i++) fumee.push({x: W/2, y: 300 - i*6, r: 4 + i*.6, a: .45, s: i});
+  $('#etat').textContent = 'La bougie est éteinte… attends que tes yeux s\'habituent au noir.';
+  setTimeout(() => gagne('Le message apparaît', `Dans le noir, l'encre phosphorescente brille sur le mur : « ${MSG} ».`), 3200);
+}
+function boucle(now) {
+  const dt = Math.min(.05, (now - (last || now))/1000); last = now;
+  if (an) {
+    an.getFloatTimeDomainData(data); let s = 0; for (let i = 0; i < data.length; i++) s += data[i]*data[i];
+    const rms = Math.sqrt(s/data.length);
+    if (base === null) base = rms; else if (rms < base*1.5) base = base*.98 + rms*.02;
+    const seuil = Math.max(.045, base*4);
+    niveau = Math.min(1, Math.max(0, (rms - seuil*.6)/(seuil*1.5)));
+    if (!eteinte) souffle = rms > seuil ? souffle + dt : Math.max(0, souffle - dt*.5);
+  }
+  if (maintenu && !eteinte) { niveau = .8 + Math.random()*.2; souffle += dt; } else if (!an) niveau = Math.max(0, niveau - dt*3);
+  if (!eteinte && souffle > .9) eteindre();
+  if (eteinte) revele = Math.min(1, revele + dt*.6);
+  dessin(now/1000, dt); requestAnimationFrame(boucle);
+}
+requestAnimationFrame(boucle);
+$('#go').onclick = async () => {
+  try {
+    const A = window.AudioContext || window.webkitAudioContext, ctx = new A(); if (ctx.state === 'suspended') ctx.resume();
+    const flux = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}});
+    an = ctx.createAnalyser(); an.fftSize = 1024; data = new Float32Array(an.fftSize); ctx.createMediaStreamSource(flux).connect(an);
+    $('#go').hidden = true; $('#etat').textContent = 'Micro activé. Approche le téléphone de ta bouche et souffle franchement sur la flamme.';
+  } catch (e) { toast('Micro indisponible ou refusé : utilise le bouton « Maintiens »'); }
+};
+const b = $('#maintien');
+b.onpointerdown = e => { e.preventDefault(); maintenu = true; };
+b.onpointerup = b.onpointerleave = b.onpointercancel = () => { maintenu = false; };
+indices($('#ind'), ["On ne lit pas une encre phosphorescente à la lumière.", "Le micro de ton téléphone est souvent en bas, près du port de charge.", "Souffle fort et longtemps, comme sur des bougies d'anniversaire."]);
+}
+</script>
+</body>
+</html>

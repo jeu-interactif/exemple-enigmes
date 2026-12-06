@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>L&#x27;image coupée — Exemples d'énigmes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="commun.css">
+</head>
+<body>
+<div class="wrap">
+<div class="top"><a href="index.html">← Les énigmes</a><span>12 / 14</span></div>
+<h1>L&#x27;image coupée</h1>
+<div class="tags"><span class="tag">2 ou 3 joueurs</span><span class="tag">Même lieu ou à distance</span><span class="tag">Observation</span></div>
+<p class="lead">Une fresque peinte sur un mur de la cave cache le code. Chaque téléphone n'en montre qu'un tiers. Dans la même pièce, posez vos téléphones côte à côte, dans l'ordre. À distance, décrivez-vous ce que vous voyez.</p>
+<div id="salle"></div>
+<div id="jeu"></div>
+</div>
+<script src="commun.js"></script>
+<script src="lib/mqtt.min.js"></script>
+<script src="reseau.js"></script>
+<script>
+{
+function fresque(vb) {
+  let pierres = '', s = 11; const r = () => (s = s*16807 % 2147483647)/2147483647;
+  for (let y = 0; y < 600; y += 60) for (let x = (y/60 % 2) * -45; x < 900; x += 90) { const c = 34 + r()*16 | 0; pierres += `<rect x="${x + 2}" y="${y + 2}" width="86" height="56" rx="6" fill="rgb(${c + 8},${c + 2},${c - 4})"/>`; }
+  return `<svg viewBox="${vb}" preserveAspectRatio="xMidYMid slice" style="display:block;width:100%;aspect-ratio:1/2;background:#15120f" role="img" aria-label="Une partie de la fresque">
+    <rect width="900" height="600" fill="#15120f"/>${pierres}
+    <radialGradient id="lum" cx=".15" cy=".8" r=".9"><stop offset="0" stop-color="#f2b766" stop-opacity=".35"/><stop offset="1" stop-color="#f2b766" stop-opacity="0"/></radialGradient>
+    <rect width="900" height="600" fill="url(#lum)"/>
+    <path d="M560 0l-14 70 22 60-18 80 10 40" stroke="#0a0806" stroke-width="4" fill="none"/>
+    <g font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="300" fill="#d9c49a" fill-opacity=".9" text-anchor="middle">
+      <text x="300" y="400" transform="rotate(-4 300 300)">8</text><text x="450" y="420">4</text><text x="600" y="400" transform="rotate(5 600 300)">3</text></g>
+    <rect x="96" y="470" width="28" height="80" fill="#e8dcc6"/><path d="M110 470c-8-14-6-24 0-34 6 10 8 20 0 34z" fill="#ffcf73"/>
+    <path d="M770 0v120m-10 0h20v20h-20z" stroke="#5a4a3a" stroke-width="5" fill="none"/>
+    <rect width="900" height="600" fill="none" stroke="#000" stroke-opacity=".4" stroke-width="20"/></svg>`;
+}
+const PARTS = {gauche: ['Partie gauche', '0 0 300 600'], milieu: ['Partie du milieu', '300 0 300 600'], droite: ['Partie droite', '600 0 300 600']};
+let fini = false;
+Salle.init({
+  jeu: 'image', roles: ['gauche', 'milieu', 'droite'], min: 2, nomRole: r => PARTS[r][0],
+  vueRole(r, el, api) {
+    el.innerHTML = `<div class="card"><h3>Tu vois : ${PARTS[r][0].toLowerCase()}</h3><p>Dans la même pièce : gauche, milieu, droite, côte à côte. À distance : décris précisément les formes à tes bords.</p></div>
+      <div class="stage" style="max-width:300px;margin-inline:auto">${fresque(PARTS[r][1])}</div>
+      <div class="card"><h3>Le code de la cave</h3><p>Trois chiffres peints sur la fresque.</p></div><div class="lockbox"></div>`;
+    const qui = api.solo ? PARTS[r][0] : (api.moi.nom || PARTS[r][0]);
+    cadenas(el.querySelector('.lockbox'), 3, c => { if (c === '843') return true; api.send('essai', {code: c, nom: qui}); return false; }, () => api.send('gagne', {nom: qui}));
+  },
+  apres(api) {
+    api.on('gagne', d => { if (fini) return; fini = true; gagne('La cave est ouverte !', `${d.nom} a trouvé le code : 8 4 3. Coupés en deux, le 8 et le 3 se ressemblaient beaucoup…`); });
+    api.on('essai', (d, id) => { if (api.solo || id !== api.moi.id) toast(`${d.nom} a essayé ${d.code}… raté`); });
+  }
+});
+}
+</script>
+</body>
+</html>

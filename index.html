@@ -2,19 +2,56 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Exemples d'énigmes</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Exemples d'énigmes sur téléphone</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="commun.css">
 <style>
-  :root{color-scheme:dark}
-  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1513;color:#ece4d6;font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:center;padding:24px;box-sizing:border-box}
-  h1{font:600 clamp(30px,7vw,46px)/1.1 Georgia,serif;margin:0 0 12px}
-  p{margin:0;color:#9fb3ad}
+.liste{display:grid;gap:10px;margin-top:10px}
+.item{display:flex;gap:14px;align-items:flex-start;padding:14px 16px;border-radius:16px;background:var(--bg2);border:1px solid var(--line);color:var(--ink);text-decoration:none}
+.item:hover,.item:focus-visible{border-color:var(--acc);outline:none}
+.num{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--bg3);color:var(--acc);font:700 22px "Cormorant Garamond",Georgia,serif}
+.item b{display:block;font-size:17px}
+.item small{display:block;color:var(--soft);font-size:14px;margin-top:2px}
+.item .tags{margin:8px 0 0}
 </style>
 </head>
 <body>
-  <main>
-    <h1>Exemples d'énigmes</h1>
-    <p>Page provisoire : les démos de jeux arrivent bientôt.</p>
-  </main>
+<div class="wrap">
+<h1 style="margin-top:14px">Exemples d'énigmes sur téléphone</h1>
+<p class="lead">14 énigmes jouables, à essayer seul ou à plusieurs. Ouvre-les dans Chrome ou Safari, son activé.</p>
+<div id="contenu"></div>
+<div class="card"><h3>Pour tester les énigmes à plusieurs (10 à 14)</h3>
+  <p>Ouvre la même énigme sur 2 ou 3 appareils (un téléphone et un ordinateur suffisent). Sur l'un, choisis « Créer une salle » ; sur les autres, tape le code de la salle. Tu peux aussi choisir « Tester seul » pour voir tous les rôles sur un seul appareil.</p></div>
+<div class="card"><h3>Autorisations</h3>
+  <p>Certaines énigmes demandent le micro, la caméra, la boussole ou la position. Le navigateur te demandera ton accord au premier usage. Rien n'est enregistré ni envoyé : tout se passe sur ton téléphone.</p></div>
+</div>
+<script>
+{
+const G = [
+  ["Avec l'appel", [
+    [1, 'bruit', 'Le bruit de fond', "Écouter ce qu'on entend derrière la voix.", ['Son']],
+    [2, 'envers', "Le message à l'envers", 'Une cassette à écouter dans le bon sens.', ['Son']],
+    [3, 'video', 'Le détail dans la vidéo', "Un indice visible une fraction de seconde.", ['Vidéo']],
+    [4, 'touches', 'Les touches du téléphone', "Retrouver un code à l'oreille.", ['Son']]]],
+  ['Avec les capteurs du téléphone', [
+    [5, 'boussole', 'La boussole', 'Se tourner vers là où le soleil se couche.', ['Boussole']],
+    [6, 'labyrinthe', 'Le labyrinthe à bille', 'Pencher le téléphone pour guider la bille.', ['Inclinaison']],
+    [7, 'bougie', 'Souffler la bougie', 'Faire le noir pour lire un message caché.', ['Micro']],
+    [8, 'qr', 'Le QR code caché', 'Trouver et scanner un code caché dans la pièce.', ['Caméra', 'Même lieu']],
+    [9, 'lieu', 'Le lieu à atteindre', "Se laisser guider par le chaud et le froid.", ['GPS', 'Dehors']]]],
+  ['À plusieurs', [
+    [10, 'morceaux', 'Le code en morceaux', 'Chacun reçoit son appel et un morceau du code.', ['2 ou 3 joueurs']],
+    [11, 'manuel', 'Le manuel et le cadenas', "L'un voit le cadenas, l'autre sait le lire.", ['2 ou 3 joueurs']],
+    [12, 'image', "L'image coupée", 'Chaque téléphone montre un tiers de la fresque.', ['2 ou 3 joueurs']],
+    [13, 'ensemble', 'Ensemble au même instant', 'Appuyer tous en même temps.', ['2 ou 3 joueurs']],
+    [14, 'traitre', 'Le traître', "L'un de vous donne un faux chiffre.", ['3 joueurs idéalement']]]]
+];
+const e = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+document.getElementById('contenu').innerHTML = G.map(([titre, l]) => `<h2>${e(titre)}</h2><div class="liste">${l.map(([n, f, nom, d, tags]) =>
+  `<a class="item" href="${String(n).padStart(2, '0')}-${f}.html"><span class="num">${n}</span><span><b>${e(nom)}</b><small>${e(d)}</small><span class="tags">${tags.map(t => `<span class="tag">${e(t)}</span>`).join('')}</span></span></a>`).join('')}</div>`).join('');
+}
+</script>
 </body>
 </html>

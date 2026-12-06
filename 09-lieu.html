@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Le lieu à atteindre — Exemples d'énigmes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="commun.css">
+</head>
+<body>
+<div class="wrap">
+<div class="top"><a href="index.html">← Les énigmes</a><span>9 / 14</span></div>
+<h1>Le lieu à atteindre</h1>
+<div class="tags"><span class="tag">Seul ou à plusieurs</span><span class="tag">Dehors ou dans la même ville</span><span class="tag">GPS</span></div>
+<p class="lead">Le prochain appel ne sonnera que lorsque tu seras au bon endroit. Laisse-toi guider par la chaleur : plus tu t'approches, plus c'est chaud.</p>
+<div class="card" id="mj"><h3>Préparer la cible</h3><p>La personne qui organise se place à l'endroit choisi et appuie ici. Ou, pour tester seul, crée une cible à 30 m au nord de toi.</p>
+  <div class="row"><button class="btn" id="ici" type="button">Poser la cible ici</button><button class="btn ghost" id="test" type="button">Cible de test à 30 m</button></div>
+  <div id="partage" hidden><p class="note">Lien à envoyer aux joueurs :</p><p style="word-break:break-all;user-select:all;margin:4px 0" id="lien"></p><div class="row"><button class="btn ghost" id="copier" type="button">Copier le lien</button></div></div></div>
+<div class="card" id="jeu" hidden>
+  <h3 id="titre">Cherche la cible</h3>
+  <p class="big" id="temp" style="margin:10px 0 4px">—</p>
+  <div style="height:16px;border-radius:8px;background:linear-gradient(90deg,#3d7dd8,#7cc4b0,#f2b766,#e5483d);position:relative;margin:10px 0"><div id="curseur" style="position:absolute;top:-5px;width:6px;height:26px;border-radius:3px;background:#fff;left:0;transition:left .4s"></div></div>
+  <p class="note" id="dist">Recherche de ta position…</p>
+  <div class="row"><button class="btn full" id="chercher" type="button">Commencer à chercher</button></div>
+</div>
+<div id="ind" style="margin-top:12px"></div>
+</div>
+<script src="commun.js"></script>
+<script>
+{
+const q = new URLSearchParams(location.search);
+let cible = null, suivi = null, fini = false;
+if (q.get('cible')) { const [a, b] = q.get('cible').split(',').map(Number); if (isFinite(a) && isFinite(b)) cible = [a, b]; }
+const dist = (a, b) => { const R = 6371000, r = Math.PI/180, dl = (b[0] - a[0])*r, dg = (b[1] - a[1])*r, h = Math.sin(dl/2)**2 + Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dg/2)**2; return 2*R*Math.asin(Math.sqrt(h)); };
+function position(ok) {
+  if (!navigator.geolocation) { toast('Localisation indisponible sur cet appareil'); return; }
+  navigator.geolocation.getCurrentPosition(p => ok([p.coords.latitude, p.coords.longitude], p.coords.accuracy), () => toast('Localisation refusée ou indisponible'), {enableHighAccuracy: true, timeout: 15000});
+}
+function prete(c) {
+  cible = c; $('#jeu').hidden = false;
+  const l = location.origin + location.pathname + '?cible=' + c[0].toFixed(6) + ',' + c[1].toFixed(6);
+  $('#lien').textContent = l; $('#partage').hidden = false;
+}
+$('#ici').onclick = () => position(c => { prete(c); toast('Cible posée ici'); });
+$('#test').onclick = () => position(c => { prete([c[0] + 30/111320, c[1]]); toast('Cible de test : 30 m au nord'); });
+$('#copier').onclick = () => { try { navigator.clipboard.writeText($('#lien').textContent).then(() => toast('Lien copié'), () => toast('Copie impossible : sélectionne le lien')); } catch (e) { toast('Copie impossible : sélectionne le lien'); } };
+const echelle = [[200, 'Glacial'], [100, 'Froid'], [50, 'Tiède'], [25, 'Chaud'], [0, 'Brûlant !']];
+$('#chercher').onclick = () => {
+  if (!navigator.geolocation) { toast('Localisation indisponible'); return; }
+  $('#chercher').hidden = true;
+  suivi = navigator.geolocation.watchPosition(p => {
+    if (fini) return;
+    const d = dist([p.coords.latitude, p.coords.longitude], cible), acc = p.coords.accuracy;
+    $('#temp').textContent = echelle.find(e => d >= e[0])[1];
+    $('#curseur').style.left = `calc(${Math.max(0, Math.min(1, 1 - Math.log10(Math.max(5, d)/5)/2))*100}% - 3px)`;
+    $('#dist').textContent = `Distance : ${Math.round(d)} m (précision du GPS : ± ${Math.round(acc)} m)`;
+    if (d <= 15) { fini = true; navigator.geolocation.clearWatch(suivi); vib([100, 50, 100]); setTimeout(() => gagne('Tu y es !', "Tu as atteint le lieu. Dans le vrai jeu, c'est ici que le téléphone se mettrait à sonner."), 200); }
+  }, () => { toast('Localisation refusée ou indisponible'); $('#chercher').hidden = false; }, {enableHighAccuracy: true, maximumAge: 2000, timeout: 20000});
+};
+if (cible) { $('#mj').hidden = true; $('#jeu').hidden = false; $('#titre').textContent = 'Une cible t\'a été envoyée'; }
+indices($('#ind'), ["Le GPS marche mal à l'intérieur : teste dehors.", "Avance de quelques mètres et attends que la distance se mette à jour.", "Le jeu valide quand tu es à moins de 15 m de la cible."]);
+}
+</script>
+</body>
+</html>

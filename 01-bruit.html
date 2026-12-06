@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Le bruit de fond — Exemples d'énigmes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="commun.css">
+</head>
+<body>
+<div class="wrap">
+<div class="top"><a href="index.html">← Les énigmes</a><span>1 / 14</span></div>
+<h1>Le bruit de fond</h1>
+<div class="tags"><span class="tag">Seul ou à plusieurs</span><span class="tag">Même lieu ou à distance</span><span class="tag">Son</span></div>
+<p class="lead">Un informateur t'appelle depuis une place, près d'une église. Il ne peut pas te dire le premier chiffre du code… mais il te le fait entendre.</p>
+<button class="btn full" id="go" type="button">Recevoir l'appel</button>
+<div id="suite" hidden>
+  <div class="card"><h3>Le premier chiffre du code</h3><p>Qu'as-tu entendu pendant l'appel ? Tape le chiffre sur le cadenas.</p></div>
+  <div id="lock"></div>
+  <div class="row"><button class="btn ghost" id="re" type="button">Réécouter l'appel</button></div>
+  <div id="ind" style="margin-top:12px"></div>
+</div>
+<p class="note">Mets le son assez fort, ou des écouteurs. Le téléphone sonne dès que tu appuies.</p>
+</div>
+<script src="commun.js"></script>
+<script>
+{
+const TL = [[0.8, 3.158, "Écoute-moi, je ne peux pas rester longtemps."], [4.158, 6.534, "Je suis sur la place, et ils me surveillent."], [7.734, 10.51, "Le premier chiffre du code… je ne peux pas te le dire à voix haute."], [11.81, 14.114, "Mais si tu es attentif, tu l'entendras."], [15.214, 16.251, "Je dois raccrocher."]];
+$('#go').onclick = async () => {
+  $('#go').disabled = true;
+  await appel({src: 'media/bruit.mp3', sousTitres: TL});
+  $('#go').hidden = true; $('#suite').hidden = false;
+};
+let re = null;
+$('#re').onclick = () => {
+  if (re && !re.paused) { re.pause(); $('#re').textContent = "Réécouter l'appel"; return; }
+  re = new Audio('media/bruit.mp3'); re.play().catch(() => toast('Son bloqué : ouvre la page dans Chrome ou Safari'));
+  $('#re').textContent = 'Arrêter'; re.onended = () => { $('#re').textContent = "Réécouter l'appel"; };
+};
+cadenas($('#lock'), 1, '7', () => { re && re.pause(); gagne('Bien entendu !', "Derrière la voix, la cloche de l'église sonnait 7 coups : le premier chiffre du code est 7."); });
+indices($('#ind'), ["Ce n'est pas ce qu'il dit qui compte, c'est ce qu'on entend derrière lui.", "Il est sur une place, près d'une église… Qu'est-ce qui sonne sur une église ?", "Compte les coups de cloche du début à la fin de l'appel."]);
+}
+</script>
+</body>
+</html>

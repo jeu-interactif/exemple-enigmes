@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Le message à l&#x27;envers — Exemples d'énigmes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="commun.css">
+</head>
+<body>
+<div class="wrap">
+<div class="top"><a href="index.html">← Les énigmes</a><span>2 / 14</span></div>
+<h1>Le message à l&#x27;envers</h1>
+<div class="tags"><span class="tag">Seul ou à plusieurs</span><span class="tag">Même lieu ou à distance</span><span class="tag">Son</span></div>
+<p class="lead">Quelqu'un t'a laissé ce message sur une vieille cassette. On n'y comprend rien… à moins de trouver la bonne façon de l'écouter.</p>
+<div class="stage" style="padding:18px 14px 14px">
+  <svg id="k7" viewBox="0 0 320 200" role="img" aria-label="Une cassette audio">
+    <rect x="6" y="6" width="308" height="188" rx="14" fill="#2b2622" stroke="#4a4038" stroke-width="2"/>
+    <rect x="26" y="22" width="268" height="98" rx="6" fill="#e6d9bd"/>
+    <text x="160" y="52" text-anchor="middle" font-family="'Cormorant Garamond',Georgia,serif" font-weight="700" font-size="22" fill="#3a2a1c">Message — ne pas perdre</text>
+    <rect x="70" y="66" width="180" height="44" rx="22" fill="#141210"/>
+    <g id="r1" transform="translate(110 88)"><circle r="17" fill="#d9d2c4"/><circle r="6" fill="#141210"/><path d="M0-17V-8M15 8.5 7 4M-15 8.5-7 4" stroke="#141210" stroke-width="4"/></g>
+    <g id="r2" transform="translate(210 88)"><circle r="17" fill="#d9d2c4"/><circle r="6" fill="#141210"/><path d="M0-17V-8M15 8.5 7 4M-15 8.5-7 4" stroke="#141210" stroke-width="4"/></g>
+    <path d="M60 192 76 150h168l16 42z" fill="#211d1a"/>
+    <circle cx="96" cy="172" r="5" fill="#141210"/><circle cx="224" cy="172" r="5" fill="#141210"/>
+  </svg>
+  <div class="row" style="justify-content:center">
+    <button class="btn ghost" id="rew" type="button" aria-label="Rembobiner">◀◀ Rembobiner</button>
+    <button class="btn" id="play" type="button" aria-label="Lecture">▶ Lecture</button>
+    <button class="btn ghost" id="stop" type="button" aria-label="Stop">■</button>
+  </div>
+</div>
+<div class="card"><h3>Où est cachée la clé ?</h3><div id="rep" style="margin-top:10px"></div></div>
+<div id="ind" style="margin-top:12px"></div>
+</div>
+<script src="commun.js"></script>
+<script>
+{
+let ctx = null, buf = null, rev = null, src = null, mode = 0, ang1 = 0, ang2 = 0, last = 0;
+async function charger() {
+  if (buf) return true;
+  try {
+    const r = await fetch('media/envers.mp3'); const ab = await r.arrayBuffer();
+    buf = await new Promise((ok, ko) => ctx.decodeAudioData(ab, ok, ko));
+    rev = ctx.createBuffer(buf.numberOfChannels, buf.length, buf.sampleRate);
+    for (let c = 0; c < buf.numberOfChannels; c++) { const a = buf.getChannelData(c), b = rev.getChannelData(c); for (let i = 0, n = a.length; i < n; i++) b[i] = a[n - 1 - i]; }
+    return true;
+  } catch (e) { toast('Lecture impossible ici : ouvre la page dans Chrome ou Safari'); return false; }
+}
+function stop() { if (src) { try { src.onended = null; src.stop(); } catch (e) {} src = null; } mode = 0; }
+async function lire(m) {
+  try { if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; ctx = new A(); } if (ctx.state === 'suspended') ctx.resume(); } catch (e) { toast('Son indisponible ici'); return; }
+  if (!(await charger())) return;
+  stop();
+  const s = ctx.createBufferSource(); s.buffer = m > 0 ? buf : rev; s.connect(ctx.destination);
+  s.onended = () => { if (src === s) { src = null; mode = 0; } };
+  s.start(); src = s; mode = m;
+}
+$('#play').onclick = () => lire(1);
+$('#rew').onclick = () => lire(-1);
+$('#stop').onclick = stop;
+function tourne(now) {
+  const dt = Math.min(.05, (now - (last || now))/1000); last = now;
+  ang1 += mode*dt*(mode < 0 ? 300 : 200); ang2 += mode*dt*(mode < 0 ? 300 : 200);
+  $('#r1').setAttribute('transform', `translate(110 88) rotate(${ang1})`); $('#r2').setAttribute('transform', `translate(210 88) rotate(${ang2})`);
+  requestAnimationFrame(tourne);
+}
+requestAnimationFrame(tourne);
+reponse($('#rep'), {label: "Écris l'endroit", acceptes: ['boite a musique', 'musique'], onOk: () => { stop(); gagne('Bien joué !', "Écouté à l'envers, le message dit : « La clé est cachée dans la boîte à musique, au grenier. »"); }});
+indices($('#ind'), ["Le message n'est pas brouillé : il a été enregistré dans l'autre sens.", "Sur une cassette, quel bouton fait défiler la bande dans l'autre sens ?", "Appuie sur « Rembobiner » et écoute bien."]);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ensemble au même instant — Exemples d'énigmes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="commun.css">
+</head>
+<body>
+<div class="wrap">
+<div class="top"><a href="index.html">← Les énigmes</a><span>13 / 14</span></div>
+<h1>Ensemble au même instant</h1>
+<div class="tags"><span class="tag">2 ou 3 joueurs</span><span class="tag">Même lieu ou à distance</span><span class="tag">Coordination</span></div>
+<p class="lead">La porte ne s'ouvre que si tous les joueurs appuient sur leur bouton au même moment, à moins de 0,8 seconde d'écart. À distance, il faudra se mettre d'accord pour le compte à rebours !</p>
+<div id="salle"></div>
+<div id="jeu"></div>
+</div>
+<script src="commun.js"></script>
+<script src="lib/mqtt.min.js"></script>
+<script src="reseau.js"></script>
+<script>
+{
+const FENETRE = 800, fr = ms => (ms/1000).toFixed(2).replace('.', ',');
+let fini = false;
+function vueSolo(el) {
+  el.innerHTML = `<div class="card"><h3>Mode test : trois boutons</h3><p>Pose trois doigts et appuie sur les trois boutons en même temps (moins de 0,4 s d'écart).</p></div>
+    <div class="row" style="flex-wrap:nowrap;gap:8px;margin-top:18px">${[1, 2, 3].map(i => `<button class="btn" type="button" data-i="${i}" style="flex:1;min-height:160px;font-size:20px;touch-action:none;padding:0">Joueur ${i}</button>`).join('')}</div>
+    <p class="note" id="res-solo" style="text-align:center"></p>`;
+  let t = {}, timer = null;
+  const raz = () => { t = {}; el.querySelectorAll('[data-i]').forEach(x => x.style.opacity = 1); };
+  el.querySelectorAll('[data-i]').forEach(b => b.onpointerdown = e => {
+    e.preventDefault(); if (fini) return;
+    t[b.dataset.i] = performance.now(); b.style.opacity = .55; clearTimeout(timer);
+    if (Object.keys(t).length === 3) {
+      const v = Object.values(t), ec = Math.max(...v) - Math.min(...v);
+      if (ec <= 400) { fini = true; gagne("La porte s'ouvre !", `Les trois boutons ont été pressés avec ${fr(ec)} s d'écart.`); }
+      else { $('#res-solo').textContent = `Raté : ${fr(ec)} s d'écart. Recommence !`; jouer('non'); }
+      raz();
+    } else timer = setTimeout(raz, 1200);
+  });
+}
+Salle.init({
+  jeu: 'ensemble', roles: ['J1', 'J2', 'J3'], unRoleParJoueur: true, min: 2, nomRole: r => 'Joueur ' + r.slice(1),
+  vueRole(r, el, api) {
+    if (api.solo) { if (r === 'J1') vueSolo(el); else el.remove(); return; }
+    el.innerHTML = `<div class="card"><h3>Appuyez ensemble</h3><p>Comptez à voix haute « 3, 2, 1… » et appuyez tous en même temps. Écart maximum : 0,8 s.</p></div>
+      <button class="btn" type="button" style="display:flex;width:220px;height:220px;border-radius:50%;margin:26px auto 10px;font-size:26px;touch-action:none">Maintenant !</button>
+      <p class="note res" style="text-align:center"></p>`;
+    const b = el.querySelector('button');
+    b.onpointerdown = e => { e.preventDefault(); if (b.disabled || fini) return; api.send('appui', {r}); b.disabled = true; vib(40); setTimeout(() => { b.disabled = false; }, 1500); };
+  },
+  apres(api) {
+    if (api.solo) { const o = document.querySelector('.onglets'); if (o) o.remove(); return; }
+    let appuis = {}, timer = null;
+    const juger = tardif => {
+      clearTimeout(timer); const ts = Object.values(appuis); appuis = {}; if (!ts.length) return;
+      const ecart = Math.max(...ts) - Math.min(...ts);
+      api.send('resultat', {ok: !tardif && ts.length >= api.nbJoueurs && ecart <= FENETRE, ecart: Math.round(ecart), n: ts.length});
+    };
+    api.on('appui', (d, id, recu) => {
+      if (!api.hote) return;
+      if (!Object.keys(appuis).length) timer = setTimeout(() => juger(true), 2500);
+      appuis[d.r] = recu;
+      if (Object.keys(appuis).length >= api.nbJoueurs) juger(false);
+    });
+    api.on('resultat', d => {
+      if (fini) return;
+      if (d.ok) { fini = true; gagne("La porte s'ouvre !", `Vous avez appuyé ensemble, avec seulement ${fr(d.ecart)} s d'écart.`); return; }
+      const txt = d.n < api.nbJoueurs ? `Seulement ${d.n} joueur${d.n > 1 ? 's' : ''} sur ${api.nbJoueurs} a appuyé. Recommencez !` : `Raté : ${fr(d.ecart)} s d'écart. Recommencez !`;
+      document.querySelectorAll('.res').forEach(p => p.textContent = txt); jouer('non'); vib(150);
+    });
+  }
+});
+}
+</script>
+</body>
+</html>
