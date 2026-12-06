@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Le plan et les trajets — Exemples d'énigmes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,700;1,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="commun.css">
+<style>
+.heures button,.temoins button{padding:0 6px;font-size:15px}
+.plan{margin-top:12px;border-radius:18px;overflow:hidden;background:#efe6d4;border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.plan svg{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.piece{cursor:pointer;outline:none}
+.piece.survol{fill:#fff3d6}
+.piece:focus-visible{stroke:#0b1513;stroke-width:3}
+.bac{cursor:pointer}
+.pion{cursor:grab;outline:none;touch-action:none}
+.pion.tient{cursor:grabbing}
+.pion:focus-visible .rond{stroke:#0b1513;stroke-width:3.5}
+#etat{min-height:3em;margin:10px 0 0;font-size:15px}
+#etat span{display:block}
+#etat .mal{color:#ff9c8f}
+#etat .croise{color:var(--warm)}
+.pt{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
+.dit{margin:8px 0 0;color:var(--ink);font:italic 600 21px/1.35 "Cormorant Garamond",Georgia,serif}
+.carnet{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
+.carnet th,.carnet td{padding:8px 3px;text-align:center;border-bottom:1px solid var(--line)}
+.carnet th{font-weight:600;color:var(--soft)}
+.carnet td:first-child{text-align:left;color:var(--soft);white-space:nowrap}
+.carnet tbody tr{cursor:pointer}
+.carnet tr.on td{background:var(--bg3)}
+.carnet td.x{color:var(--warm);font-weight:600}
+.choix .btn.ghost{min-height:44px;padding:0 13px}
+.choix .btn.ghost.on{border-color:var(--acc);background:var(--bg3);color:var(--acc)}
+.choix .row{margin-top:8px}
+.choix .lib{margin:12px 0 0;font-size:14px;color:var(--soft)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top"><a href="index.html">← Les énigmes</a><span>15 / 15</span></div>
+<h1>Le plan et les trajets</h1>
+<div class="tags"><span class="tag">Seul ou à plusieurs</span><span class="tag">Même écran</span><span class="tag">Déduction</span></div>
+<p class="lead">À 21 h 00, le vase bleu de la bibliothèque a été retrouvé en morceaux. Quatre invités étaient dans la maison. Lis leurs témoignages et déplace chacun sur le plan, heure par heure : qui l'a cassé, et quand ?</p>
+<div class="card"><h3>Les règles de la maison</h3><p>En un quart d'heure, chacun franchit une porte au plus, ou reste sur place. Deux personnes se croisent quand elles sont dans la même pièce à la même heure. Les témoins disent vrai… mais pas toujours tout.</p></div>
+<div class="onglets heures" id="heures" aria-label="L'heure"></div>
+<div class="plan"><svg id="plan" viewBox="0 0 400 376" role="group" aria-label="Plan de la maison vu de dessus"></svg></div>
+<p id="etat" aria-live="polite"></p>
+<div class="row" style="margin-top:8px"><button class="btn ghost" id="copie" type="button" hidden></button></div>
+<h2>Les témoignages</h2>
+<div class="onglets temoins" id="temoins"></div>
+<div class="card" id="dit" style="margin-top:10px"></div>
+<h2>Ton carnet</h2>
+<table class="carnet" id="carnet"></table>
+<div class="row"><button class="btn ghost" id="verifier" type="button">Vérifier mes trajets</button><button class="btn ghost" id="effacer" type="button">Tout effacer</button></div>
+<p class="note" id="verif"></p>
+<div class="card choix" id="choix"><h3>Qui a cassé le vase, et à quelle heure ?</h3><p>Quand tes trajets sont prêts, accuse.</p>
+  <p class="lib">Qui ?</p><div class="row" id="qui"></div>
+  <p class="lib">À quelle heure ?</p><div class="row" id="quand"></div>
+  <div class="row"><button class="btn full" id="accuser" type="button" disabled>Accuser</button></div></div>
+<div id="ind" style="margin-top:12px"></div>
+</div>
+<script src="commun.js"></script>
+<script>
+{
+const PERS = [
+  {id: 'h', nom: 'Hélène', c: '#c2412d', dit: "Je venais d'arriver : à 20 h 00, j'accrochais mon manteau dans le couloir. Puis je suis allée admirer le fameux vase bleu de la bibliothèque : à 20 h 15, il était intact. En ressortant, à 20 h 30, j'ai croisé Victor dans le couloir. À 21 h 00, j'étais au salon quand Margaux a crié."},
+  {id: 'p', nom: 'Paul', c: '#2f6fb0', dit: "Margaux est passée me dire bonjour dans la salle à manger à 20 h 00. J'y suis resté jusqu'à 20 h 15, puis, à 20 h 30 et 20 h 45, j'aidais en cuisine. À 21 h 00, j'étais revenu dans la salle à manger."},
+  {id: 'm', nom: 'Margaux', c: '#a8790a', dit: "À 20 h 15, j'étais seule dans la cuisine. À 20 h 30, je suis repassée par la salle à manger, puis je suis allée à la bibliothèque. Dans le couloir, je n'ai croisé personne. À 21 h 00, en entrant dans la bibliothèque, j'ai trouvé le vase en morceaux !"},
+  {id: 'v', nom: 'Victor', c: '#6b3fa0', dit: "J'ai travaillé dans le bureau jusqu'à 20 h 15. Ensuite, je suis allé lire au calme dans la véranda : à 21 h 00, j'y étais quand Margaux a crié. Je n'ai rien vu, rien entendu."}
+];
+const H = ['20 h 00', '20 h 15', '20 h 30', '20 h 45', '21 h 00'];
+const R = {
+  cui: {x: 10, y: 10, w: 120, h: 110, nom: 'Cuisine', court: 'Cuisine', dans: 'dans la cuisine', de: 'de la cuisine', a: 'à la cuisine', sol: '#e5e1d6'},
+  sam: {x: 130, y: 10, w: 140, h: 110, nom: 'Salle à manger', court: 'S. à manger', dans: 'dans la salle à manger', de: 'de la salle à manger', a: 'à la salle à manger', sol: '#ecdcc0'},
+  bib: {x: 270, y: 10, w: 120, h: 160, nom: 'Bibliothèque', court: 'Biblio.', dans: 'dans la bibliothèque', de: 'de la bibliothèque', a: 'à la bibliothèque', sol: '#e7d2ae'},
+  cou: {x: 10, y: 120, w: 260, h: 50, nom: 'Couloir', court: 'Couloir', dans: 'dans le couloir', de: 'du couloir', a: 'au couloir', sol: '#efe5d3'},
+  sal: {x: 10, y: 170, w: 140, h: 130, nom: 'Salon', court: 'Salon', dans: 'au salon', de: 'du salon', a: 'au salon', sol: '#ead5b3'},
+  bur: {x: 150, y: 170, w: 120, h: 130, nom: 'Bureau', court: 'Bureau', dans: 'dans le bureau', de: 'du bureau', a: 'au bureau', sol: '#e4d0ad'},
+  ver: {x: 270, y: 170, w: 120, h: 130, nom: 'Véranda', court: 'Véranda', dans: 'dans la véranda', de: 'de la véranda', a: 'à la véranda', sol: '#dde8d6'}
+};
+// [pièce, pièce, gond x, gond y, autre bord x, y, sens d'ouverture dx, dy]
+const PORTES = [
+  ['cui', 'sam', 130, 50, 130, 80, 1, 0], ['cui', 'cou', 60, 120, 90, 120, 0, -1], ['sam', 'cou', 185, 120, 215, 120, 0, -1],
+  ['cou', 'bib', 270, 130, 270, 160, 1, 0], ['bib', 'ver', 375, 170, 345, 170, 0, 1], ['cou', 'sal', 65, 170, 95, 170, 0, 1], ['cou', 'bur', 255, 170, 225, 170, 0, 1]
+];
+const porte = (a, b) => PORTES.find(d => (d[0] === a && d[1] === b) || (d[0] === b && d[1] === a));
+const voisin = (a, b) => a === b || !!porte(a, b);
+const SOL = [
+  {h: 'cou', p: 'sam', m: 'sam', v: 'bur'}, {h: 'bib', p: 'sam', m: 'cui', v: 'bur'}, {h: 'cou', p: 'cui', m: 'sam', v: 'cou'},
+  {h: 'sal', p: 'cui', m: 'cou', v: 'bib'}, {h: 'sal', p: 'sam', m: 'bib', v: 'ver'}
+];
+const CLE = 'enigme-plan';
+let pos = H.map(() => ({})), t = 0, choisi = null, temoin = 0, qui = null, quand = null, glisse = null;
+try { const s = JSON.parse(localStorage.getItem(CLE)); if (Array.isArray(s) && s.length === H.length) pos = s.map(o => { const r = {}; PERS.forEach(p => { if (o && R[o[p.id]]) r[p.id] = o[p.id]; }); return r; }); } catch (e) {}
+const garder = () => { try { localStorage.setItem(CLE, JSON.stringify(pos)); } catch (e) {} };
+const noms = l => l.length === 1 ? l[0] : l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1];
+
+/* ---- le plan, dessiné une fois ---- */
+const svg = $('#plan');
+const MURS = [[10, 10, 390, 10], [10, 10, 10, 300], [10, 300, 270, 300], [390, 10, 390, 170], [130, 10, 130, 120], [270, 10, 270, 300], [10, 120, 270, 120], [10, 170, 390, 170], [150, 170, 150, 300]];
+function troue([x1, y1, x2, y2]) {   // le mur, moins les portes qui sont dessus
+  const v = x1 === x2, s0 = v ? y1 : x1, s1 = v ? y2 : x2;
+  const trous = PORTES.filter(d => v ? d[2] === x1 && d[4] === x1 : d[3] === y1 && d[5] === y1).map(d => v ? [Math.min(d[3], d[5]), Math.max(d[3], d[5])] : [Math.min(d[2], d[4]), Math.max(d[2], d[4])]).filter(([a]) => a > s0 && a < s1).sort((p, q) => p[0] - q[0]);
+  const bouts = []; let s = s0;
+  for (const [a, b] of trous) { bouts.push([s, a]); s = b; }
+  bouts.push([s, s1]);
+  return bouts.map(([a, b]) => v ? [x1, a, x1, b] : [a, y1, b, y1]);
+}
+let st = `<defs>
+  <pattern id="parquet" width="14" height="7" patternUnits="userSpaceOnUse"><path d="M0 6.5H14M7 0V6.5" stroke="rgba(110,80,40,.13)" stroke-width="1"/></pattern>
+  <pattern id="carreaux" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 11.5H12M11.5 0V12" stroke="rgba(90,90,90,.14)" stroke-width="1"/></pattern>
+  <pattern id="dalles" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 15.5H16M15.5 0V16" stroke="rgba(70,110,60,.14)" stroke-width="1"/></pattern></defs>
+  <rect width="400" height="376" fill="#efe6d4"/>`;
+for (const [k, q] of Object.entries(R)) st += `<rect class="piece" data-r="${k}" tabindex="0" role="button" aria-label="${q.nom}" x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="${q.sol}"/>`;
+const TEX = {cui: 'carreaux', ver: 'dalles', cou: 'parquet', sal: 'parquet', bur: 'parquet', bib: 'parquet', sam: 'parquet'};
+for (const [k, q] of Object.entries(R)) st += `<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="url(#${TEX[k]})" pointer-events="none"/>`;
+st += `<g pointer-events="none" fill="#d6c3a0" stroke="#9c8a6c" stroke-width="1">
+  <rect x="96" y="14" width="30" height="24" rx="2"/><circle cx="104" cy="21" r="3.5" fill="none"/><circle cx="118" cy="21" r="3.5" fill="none"/><circle cx="104" cy="31" r="3.5" fill="none"/><circle cx="118" cy="31" r="3.5" fill="none"/>
+  <rect x="112" y="40" width="14" height="48" rx="2"/>
+  <rect x="200" y="14" width="64" height="10" rx="2"/><rect x="178" y="63" width="44" height="22" rx="4"/>
+  <rect x="374" y="14" width="12" height="112" rx="1"/><path d="M374 30H386M374 46H386M374 62H386M374 78H386M374 94H386M374 110H386" fill="none"/>
+  <rect x="84" y="138" width="150" height="14" rx="3" fill="#e2cfae" stroke="#c4ad87"/>
+  <ellipse cx="80" cy="243" rx="48" ry="32" fill="#e3c9a4" stroke="#c4ad87"/><rect x="12" y="222" width="8" height="38" fill="#b9a27e"/><rect x="38" y="282" width="84" height="13" rx="4"/>
+  <rect x="172" y="280" width="76" height="15" rx="2"/>
+  <g fill="#9cbf8f" stroke="#6f9463"><circle cx="286" cy="285" r="9"/><circle cx="376" cy="285" r="9"/></g></g>`;
+for (const [k, q] of Object.entries(R)) st += `<text x="${q.x + 8}" y="${q.y + (k === 'cou' ? 30 : 21)}" font-family="'Cormorant Garamond',Georgia,serif" font-style="italic" font-weight="600" font-size="15" fill="#6a5b49" pointer-events="none">${q.nom}</text>`;
+st += '<g pointer-events="none" fill="none" stroke="#2b2520" stroke-linecap="square">';
+MURS.forEach((m, i) => troue(m).forEach(([a, b, c, d]) => { st += `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke-width="${i < 4 ? 8 : 5}"/>`; }));
+st += '</g><g pointer-events="none" stroke-linecap="square"><path d="M270 300H390M390 170V300" stroke="#cfe0e6" stroke-width="7" fill="none"/><path d="M270 300H390M390 170V300" stroke="#6c8f9c" stroke-width="1.3" fill="none"/></g>';
+st += '<g pointer-events="none" fill="none" stroke="#8d7b62" stroke-width="1.2">';
+PORTES.forEach(([, , x1, y1, x2, y2, dx, dy]) => {
+  const L = Math.hypot(x2 - x1, y2 - y1), sx = x1 + dx * L, sy = y1 + dy * L;
+  let da = Math.atan2(y2 - y1, x2 - x1) - Math.atan2(sy - y1, sx - x1); while (da > Math.PI) da -= 2 * Math.PI; while (da <= -Math.PI) da += 2 * Math.PI;
+  st += `<line x1="${x1}" y1="${y1}" x2="${sx}" y2="${sy}" stroke-width="2"/><path d="M${sx} ${sy}A${L} ${L} 0 0 ${da > 0 ? 1 : 0} ${x2} ${y2}" stroke-dasharray="3 3"/>`;
+});
+st += `</g><rect class="bac" x="10" y="312" width="380" height="56" rx="12" fill="#e3d6bf" stroke="#c9b899"/>
+  <text x="24" y="345" font-family="'Cormorant Garamond',Georgia,serif" font-style="italic" font-weight="600" font-size="16" fill="#6a5b49" pointer-events="none">À placer</text>
+  <g id="traj" pointer-events="none"></g><g id="marques" pointer-events="none"></g><g id="pions"></g>`;
+svg.innerHTML = st;
+
+const slot = (r, i) => { const q = R[r]; if (q.w / q.h > 2.5) return [q.x + q.w / 2 + 14 + (i - 1.5) * 36, q.y + q.h / 2]; return [q.x + q.w / 2 + (i % 2 ? 18 : -18), q.y + q.h / 2 + 8 + (i < 2 ? -17 : 17)]; };
+const bac = i => [132 + i * 62, 340];
+function svgPt(e) { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; }
+function pieceA(x, y) {
+  if (y >= 306 && y <= 376 && x >= 0 && x <= 400) return 'bac';
+  for (const [k, q] of Object.entries(R)) if (x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) return k;
+  return null;
+}
+
+/* ---- l'affichage ---- */
+function rendre() {
+  const focus = document.activeElement && document.activeElement.closest && document.activeElement.closest('.pion') ? document.activeElement.closest('.pion').dataset.p : null;
+  $('#heures').innerHTML = H.map((h, k) => `<button type="button" data-t="${k}" class="${k === t ? 'on' : ''}" aria-pressed="${k === t}">${h}</button>`).join('');
+  // trajets depuis l'heure d'avant
+  let tr = '';
+  for (let k = Math.max(1, t); k <= t; k++) PERS.forEach((p, i) => {
+    const a = pos[k - 1][p.id], b = pos[k][p.id]; if (!a || !b || a === b) return;
+    const [x1, y1] = slot(a, i), [x2, y2] = slot(b, i), d = porte(a, b), op = k === t ? .9 : .35;
+    if (d) {
+      const o = (i - 1.5) * 5, v = d[2] === d[4], mx = (d[2] + d[4]) / 2 + (v ? 0 : o), my = (d[3] + d[5]) / 2 + (v ? o : 0);
+      tr += `<path d="M${x1} ${y1}L${mx} ${my}L${x2} ${y2}" fill="none" stroke="${p.c}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"/>`;
+    } else tr += `<path class="impossible" d="M${x1} ${y1}L${x2} ${y2}" fill="none" stroke="#d1301f" stroke-width="2.5" stroke-dasharray="6 5" opacity="${op}"/>`;
+  });
+  if (t > 0) PERS.forEach((p, i) => { const a = pos[t - 1][p.id]; if (!a || a === pos[t][p.id]) return; const [x, y] = slot(a, i); tr += `<circle class="fantome" cx="${x}" cy="${y}" r="9" fill="${p.c}" opacity=".35"/>`; });
+  $('#traj').innerHTML = tr;
+  // pièces où l'on se croise, et le vase
+  const groupes = {}; PERS.forEach(p => { const r = pos[t][p.id]; if (r) (groupes[r] = groupes[r] || []).push(p.nom); });
+  let mq = '';
+  for (const [r, l] of Object.entries(groupes)) if (l.length > 1) { const q = R[r]; mq += `<rect class="croise" x="${q.x + 6}" y="${q.y + 6}" width="${q.w - 12}" height="${q.h - 12}" rx="8" fill="none" stroke="#c46a12" stroke-width="2.5" stroke-dasharray="7 5"/>`; }
+  const VX = 350, VY = 150;
+  mq += `<circle cx="${VX}" cy="${VY}" r="11" fill="#d6c3a0" stroke="#9c8a6c"/>`;
+  if (t < 2) mq += `<circle cx="${VX}" cy="${VY}" r="6.5" fill="#3f6fb5" stroke="#1f3f6b" stroke-width="1.2"/><circle cx="${VX - 2}" cy="${VY - 2}" r="1.8" fill="#cfe0f5"/>`;
+  else if (t < 4) mq += `<text x="${VX}" y="${VY + 5}" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="15" fill="#6a5b49">?</text>`;
+  else mq += `<path d="M341 145l5-4 2 6zM355 154l7 1-3 5zM345 157l5-1 1 6zM356 142l5 2-4 4zM349 149l3-2 2 3z" fill="#3f6fb5" stroke="#1f3f6b" stroke-width=".8"/>`;
+  $('#marques').innerHTML = mq;
+  // pions
+  $('#pions').innerHTML = PERS.map((p, i) => {
+    const r = pos[t][p.id], [x, y] = r ? slot(r, i) : bac(i);
+    return `<g class="pion" data-p="${p.id}" tabindex="0" role="button" aria-label="${p.nom}, ${r ? R[r].dans : 'à placer'}${choisi === p.id ? ', choisi' : ''}" transform="translate(${x} ${y})">
+      <circle r="21" fill="transparent"/><circle cx="1.5" cy="3" r="14" fill="rgba(40,25,10,.3)"/>
+      ${choisi === p.id ? '<circle r="19.5" fill="none" stroke="#0b1513" stroke-width="2" stroke-dasharray="4 3"/>' : ''}
+      <circle class="rond" r="14" fill="${p.c}" stroke="#fff8ec" stroke-width="2.5"/>
+      <text y="5.5" text-anchor="middle" fill="#fff" font-family="Inter,system-ui,sans-serif" font-weight="600" font-size="15">${p.nom[0]}</text></g>`;
+  }).join('');
+  if (focus) { const g = svg.querySelector(`.pion[data-p="${focus}"]`); g && g.focus(); }
+  // phrases sous le plan
+  const l = [];
+  if (choisi) l.push(`<span>${esc(PERS.find(p => p.id === choisi).nom)} est choisi(e) : touche une pièce pour l'y mettre, ou le bac pour le retirer.</span>`);
+  if (!Object.keys(pos[t]).length) l.push(`<span>À ${H[t]}, personne n'est encore placé. Glisse les pions sur le plan, ou touche un pion puis une pièce.</span>`);
+  PERS.forEach(p => {
+    const a = t > 0 && pos[t - 1][p.id], b = pos[t][p.id], c = t < 4 && pos[t + 1][p.id];
+    if (a && b && !voisin(a, b)) l.push(`<span class="mal">${p.nom} : ${R[a].de} (${H[t - 1]}) ${R[b].a} (${H[t]}), c'est impossible : une porte au plus en un quart d'heure.</span>`);
+    if (b && c && !voisin(b, c)) l.push(`<span class="mal">${p.nom} : ${R[b].de} (${H[t]}) ${R[c].a} (${H[t + 1]}), c'est impossible : une porte au plus en un quart d'heure.</span>`);
+  });
+  for (const [r, n] of Object.entries(groupes)) if (n.length > 1) l.push(`<span class="croise">À ${H[t]}, ${noms(n)} se croisent ${R[r].dans}.</span>`);
+  $('#etat').innerHTML = l.join('');
+  // reprendre l'heure d'avant
+  const cp = $('#copie'), peut = t > 0 && PERS.some(p => pos[t - 1][p.id] && !pos[t][p.id]);
+  cp.hidden = !peut; cp.textContent = t > 0 ? `Reprendre les positions de ${H[t - 1]}` : '';
+  // carnet
+  $('#carnet').innerHTML = `<thead><tr><th scope="col">Heure</th>${PERS.map(p => `<th scope="col"><span class="pt" style="background:${p.c}"></span>${p.nom}</th>`).join('')}</tr></thead><tbody>${H.map((h, k) => {
+    const n = {}; PERS.forEach(p => { const r = pos[k][p.id]; if (r) n[r] = (n[r] || 0) + 1; });
+    return `<tr data-t="${k}" class="${k === t ? 'on' : ''}"><td>${h}</td>${PERS.map(p => { const r = pos[k][p.id]; return `<td class="${r && n[r] > 1 ? 'x' : ''}">${r ? R[r].court : '·'}</td>`; }).join('')}</tr>`;
+  }).join('')}</tbody>`;
+  garder();
+}
+function poser(id, r) { if (r) pos[t][id] = r; else delete pos[t][id]; choisi = null; vib(15); $('#verif').textContent = ''; rendre(); }
+
+/* ---- glisser, toucher, clavier ---- */
+svg.addEventListener('touchstart', e => { if (e.target.closest('.pion')) e.preventDefault(); }, {passive: false});
+svg.addEventListener('pointerdown', e => {
+  const g = e.target.closest('.pion'); if (!g) return;
+  e.preventDefault();
+  glisse = {id: g.dataset.p, g, x0: e.clientX, y0: e.clientY, bouge: false, sur: null};
+  try { svg.setPointerCapture(e.pointerId); } catch (err) {}
+});
+svg.addEventListener('pointermove', e => {
+  if (!glisse) return;
+  if (!glisse.bouge && Math.hypot(e.clientX - glisse.x0, e.clientY - glisse.y0) < 6) return;
+  if (!glisse.bouge) { glisse.bouge = true; glisse.g.classList.add('tient'); $('#pions').appendChild(glisse.g); }
+  const [x, y] = svgPt(e); glisse.g.setAttribute('transform', `translate(${x} ${y}) scale(1.15)`);
+  const r = pieceA(x, y);
+  if (r !== glisse.sur) { svg.querySelectorAll('.survol').forEach(s => s.classList.remove('survol')); const s = r && r !== 'bac' && svg.querySelector(`.piece[data-r="${r}"]`); s && s.classList.add('survol'); glisse.sur = r; }
+});
+function lacher(e, annule) {
+  if (!glisse) return; const d = glisse; glisse = null;
+  svg.querySelectorAll('.survol').forEach(s => s.classList.remove('survol'));
+  if (annule) return rendre();
+  if (!d.bouge) { choisi = choisi === d.id ? null : d.id; d.toucher = true; return rendre(); }
+  const [x, y] = svgPt(e), r = pieceA(x, y);
+  if (r === 'bac') poser(d.id, null); else if (r) poser(d.id, r); else rendre();
+}
+svg.addEventListener('pointerup', e => lacher(e, false));
+svg.addEventListener('pointercancel', e => lacher(e, true));
+svg.addEventListener('click', e => {
+  if (e.target.closest('.pion')) return;
+  const p = e.target.closest('.piece'), b = e.target.closest('.bac');
+  if (!choisi) { if (p) toast("Touche d'abord un pion, ou fais-le glisser"); return; }
+  if (p) poser(choisi, p.dataset.r); else if (b) poser(choisi, null);
+});
+svg.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const g = e.target.closest('.pion'), p = e.target.closest('.piece');
+  if (g) { e.preventDefault(); choisi = choisi === g.dataset.p ? null : g.dataset.p; rendre(); }
+  else if (p && choisi) { e.preventDefault(); poser(choisi, p.dataset.r); }
+});
+$('#heures').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { t = +b.dataset.t; choisi = null; rendre(); } };
+$('#carnet').onclick = e => { const tr = e.target.closest('tr[data-t]'); if (tr) { t = +tr.dataset.t; choisi = null; rendre(); $('.plan').scrollIntoView({behavior: 'smooth', block: 'center'}); } };
+$('#copie').onclick = () => { PERS.forEach(p => { if (pos[t - 1][p.id] && !pos[t][p.id]) pos[t][p.id] = pos[t - 1][p.id]; }); rendre(); };
+
+/* ---- témoignages ---- */
+function rendreTemoin() {
+  $('#temoins').innerHTML = PERS.map((p, i) => `<button type="button" data-i="${i}" class="${i === temoin ? 'on' : ''}" aria-pressed="${i === temoin}"><span class="pt" style="background:${p.c}"></span>${p.nom}</button>`).join('');
+  const p = PERS[temoin];
+  $('#dit').innerHTML = `<h3><span class="pt" style="background:${p.c}"></span>${p.nom}</h3><p class="dit">« ${esc(p.dit)} »</p>`;
+}
+$('#temoins').onclick = e => { const b = e.target.closest('[data-i]'); if (b) { temoin = +b.dataset.i; rendreTemoin(); } };
+
+/* ---- vérifier, effacer ---- */
+$('#verifier').onclick = () => {
+  let faux = 0, manque = 0;
+  H.forEach((h, k) => PERS.forEach(p => { const r = pos[k][p.id]; if (!r) manque++; else if (r !== SOL[k][p.id]) faux++; }));
+  const l = [];
+  if (faux) l.push(`${faux} position${faux > 1 ? 's ne collent' : ' ne colle'} pas avec les témoignages`);
+  if (manque) l.push(`${manque} position${manque > 1 ? 's manquent' : ' manque'} encore`);
+  $('#verif').textContent = l.length ? l.join(', ') + '.' : 'Tous tes trajets collent avec les témoignages. À toi d\'accuser !';
+};
+let effT = null;
+$('#effacer').onclick = () => {
+  const b = $('#effacer');
+  if (!effT) { b.textContent = 'Sûr ? Touche encore'; effT = setTimeout(() => { b.textContent = 'Tout effacer'; effT = null; }, 3000); return; }
+  clearTimeout(effT); effT = null; b.textContent = 'Tout effacer';
+  pos = H.map(() => ({})); t = 0; choisi = null; $('#verif').textContent = ''; rendre();
+};
+
+/* ---- le verdict ---- */
+$('#qui').innerHTML = PERS.map(p => `<button class="btn ghost" type="button" data-q="${p.id}"><span class="pt" style="background:${p.c}"></span>${p.nom}</button>`).join('');
+$('#quand').innerHTML = H.map((h, k) => `<button class="btn ghost" type="button" data-k="${k}">${h}</button>`).join('');
+const majChoix = () => {
+  document.querySelectorAll('#qui [data-q]').forEach(b => b.classList.toggle('on', b.dataset.q === qui));
+  document.querySelectorAll('#quand [data-k]').forEach(b => b.classList.toggle('on', +b.dataset.k === quand));
+  $('#accuser').disabled = !(qui && quand !== null);
+};
+$('#qui').onclick = e => { const b = e.target.closest('[data-q]'); if (b) { qui = b.dataset.q; majChoix(); } };
+$('#quand').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { quand = +b.dataset.k; majChoix(); } };
+$('#accuser').onclick = () => {
+  if (qui === 'v' && quand === 3) {
+    try { localStorage.removeItem(CLE); } catch (e) {}
+    gagne('Victor, à 20 h 45 !', "Pour aller du couloir à la véranda, Victor a dû traverser la bibliothèque : la véranda n'a pas d'autre porte. À 20 h 45, il y était seul avec le vase… et il s'est bien gardé de le dire.");
+    return;
+  }
+  jouer('non'); vib(200);
+  const c = $('#choix'); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake');
+  toast(qui === 'v' ? "C'est bien lui… mais pas à cette heure-là." : quand === 3 ? 'La bonne heure, mais pas la bonne personne.' : "Ce n'est pas ça… regarde qui est passé par la bibliothèque.");
+};
+
+indices($('#ind'), [
+  "Commence par Paul : son témoignage le place à toutes les heures.",
+  "La véranda n'a qu'une porte, et elle donne sur la bibliothèque. Pour y entrer, il faut la traverser.",
+  "Le vase était intact à 20 h 15 et brisé à 21 h 00. Qui était dans la bibliothèque entre les deux ?"
+]);
+rendreTemoin(); majChoix(); rendre();
+}
+</script>
+</body>
+</html>

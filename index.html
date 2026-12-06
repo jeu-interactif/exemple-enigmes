@@ -20,7 +20,7 @@
 <body>
 <div class="wrap">
 <h1 style="margin-top:14px">Exemples d'énigmes sur téléphone</h1>
-<p class="lead">14 énigmes jouables, à essayer seul ou à plusieurs. Ouvre-les dans Chrome ou Safari, son activé.</p>
+<p class="lead">15 énigmes jouables, à essayer seul ou à plusieurs. Ouvre-les dans Chrome ou Safari, son activé.</p>
 <div id="contenu"></div>
 <div class="card"><h3>Pour tester les énigmes à plusieurs (10 à 14)</h3>
   <p>Ouvre la même énigme sur 2 ou 3 appareils (un téléphone et un ordinateur suffisent). Sur l'un, choisis « Créer une salle » ; sur les autres, tape le code de la salle. Tu peux aussi choisir « Tester seul » pour voir tous les rôles sur un seul appareil.</p></div>
@@ -46,7 +46,9 @@ const G = [
     [11, 'manuel', 'Le manuel et le cadenas', "L'un voit le cadenas, l'autre sait le lire.", ['2 ou 3 joueurs']],
     [12, 'image', "L'image coupée", 'Chaque téléphone montre un tiers de la fresque.', ['2 ou 3 joueurs']],
     [13, 'ensemble', 'Ensemble au même instant', 'Appuyer tous en même temps.', ['2 ou 3 joueurs']],
-    [14, 'traitre', 'Le traître', "L'un de vous donne un faux chiffre.", ['3 joueurs idéalement']]]]
+    [14, 'traitre', 'Le traître', "L'un de vous donne un faux chiffre.", ['3 joueurs idéalement']]]],
+  ['À déduire', [
+    [15, 'plan', 'Le plan et les trajets', 'Déplacer chacun sur le plan pour retrouver qui a cassé le vase.', ['Déduction', 'Plan']]]]
 ];
 const e = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 document.getElementById('contenu').innerHTML = G.map(([titre, l]) => `<h2>${e(titre)}</h2><div class="liste">${l.map(([n, f, nom, d, tags]) =>
